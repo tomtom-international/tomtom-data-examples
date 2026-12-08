@@ -1,7 +1,7 @@
 # Use cases
 
-Each use case answers one practical question end to end, with one notebook per platform.
-Use cases are grouped by industry.
+Each use case answers one practical question end to end, in one Databricks notebook. Use cases
+are grouped by industry.
 
 | Industry | What it covers |
 |---|---|
