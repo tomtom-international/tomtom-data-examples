@@ -19,6 +19,11 @@ samples, and draws its maps on the roads of the Orbis Maps sample.
 
 - **[Territory risk assessment](use-cases/insurance/territory-risk-assessment/)**: where and when the risky kilometres are driven: above the speed limit, with a wide spread of speeds, or in a jam. It also shows how one driver's speed compares with the traffic on the same road. No claims data needed.
 - **[Territory risk modeling](use-cases/insurance/territory-risk-modeling/)**: how far road data gets a pricing model for postcodes with no claims history, and which road features help.
+- **[Territory risk features in SQL](use-cases/insurance/territory-risk-sql/)**: the three road risk measures of the territory risk assessment in Databricks SQL alone, per H3 cell and hour of the week.
+
+**Evaluating the data**
+
+- **[Test the traffic samples before you buy](use-cases/test-before-you-buy/)**: SQL checks on the free samples that show what they hold, how much of the roads and the driving they cover, and how many hours have full speed readings.
 
 ## Getting started
 
