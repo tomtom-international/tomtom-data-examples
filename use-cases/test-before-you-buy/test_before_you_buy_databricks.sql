@@ -3,8 +3,8 @@
 -- MAGIC # Test the traffic samples before you buy
 -- MAGIC
 -- MAGIC SQL checks that show whether the free TomTom samples can carry road risk features for your
--- MAGIC area. The numbering follows the six checks for evaluating traffic data in TomTom's
--- MAGIC newsroom article that links here: checks 1, 2 and 4 run on the samples, and check 0 first
+-- MAGIC area. The numbering follows the six checks in TomTom's
+-- MAGIC newsroom article [How to evaluate traffic data for an insurance risk model before you buy it](https://www.tomtom.com/newsroom/product-focus/how-to-evaluate-traffic-data-for-an-insurance-risk-model-before-you-buy-it/): checks 1, 2 and 4 run on the samples, and check 0 first
 -- MAGIC lists what the samples hold. Checks 3, 5 and 6 need the feature notebooks, your own claims
 -- MAGIC or a contract; the last cell says where.
 -- MAGIC

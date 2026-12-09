@@ -12,8 +12,9 @@ notebook, and **Run all**.
 
 ## Use cases
 
-Each one answers a single question end to end. It needs the Traffic Stats and Traffic Volumes
-samples, and draws its maps on the roads of the Orbis Maps sample.
+Each one answers a single question end to end with the free Traffic Stats, Traffic Volumes and
+Orbis Maps samples; each README says which samples it needs. The notebooks that draw maps draw
+them on the roads of the Orbis Maps sample.
 
 **Insurance**
 
