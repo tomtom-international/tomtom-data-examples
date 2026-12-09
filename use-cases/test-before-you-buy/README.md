@@ -19,8 +19,9 @@ here:
 
 - **Check 0, what the samples hold:** every region in the three listings, with its extent and
   its dates.
-- **Check 1, coverage per road class:** road miles with speed data, road miles with a traffic
-  count estimate, the vehicle-miles a day they carry, and how complete the speed limits are.
+- **Check 1, coverage per road class:** road miles in the Traffic Stats road table, road
+  miles with a traffic count estimate, the vehicle-miles a day they carry, and how complete
+  the speed limits are.
 - **Check 2, hours with full speed readings:** for one day, the share of road-mile hours with
   a row and with all 19 speed percentiles.
 - **Check 4, a key to your own tables:** which ids join the samples to your policies and

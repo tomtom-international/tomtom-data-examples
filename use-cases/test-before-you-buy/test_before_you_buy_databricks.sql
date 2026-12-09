@@ -93,9 +93,9 @@ ORDER BY region, listing
 -- MAGIC
 -- MAGIC Coverage is usually counted in road miles. A risk model cares about exposure, so this
 -- MAGIC check counts both, per functional road class (FRC 0 for freeways up to FRC 7 for minor and
--- MAGIC residential streets): road miles with speed data, road miles with a traffic count
--- MAGIC estimate, and the vehicle-miles a day those counts carry. Both datasets count each
--- MAGIC direction of travel.
+-- MAGIC residential streets): road miles in the Traffic Stats road table, road miles with a
+-- MAGIC traffic count estimate, and the vehicle-miles a day those counts carry. Both datasets
+-- MAGIC count each direction of travel.
 -- MAGIC
 -- MAGIC In the Los Angeles box, traffic counts cover 98% to 100% of the road miles on FRC 0 to 4,
 -- MAGIC 79% on FRC 6 and 54% on FRC 7. The main roads carry 94% of the counted driving, and

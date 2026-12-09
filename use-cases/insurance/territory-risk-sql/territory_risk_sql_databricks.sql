@@ -63,8 +63,8 @@ DECLARE OR REPLACE VARIABLE top_cells INT DEFAULT 20;
 -- MAGIC
 -- MAGIC `cell_conditions` averages the conditions per cell and hour, weighted by road length.
 -- MAGIC
--- MAGIC Speeds are stored in UTC, so the query reads one extra UTC day and keeps the hours whose
--- MAGIC local date falls in the week. Hours without percentiles count as unmeasured, not as safe.
+-- MAGIC Speeds are stored in UTC, so the query reads one extra UTC day on each side and keeps the
+-- MAGIC hours whose local date falls in the week. Hours without percentiles count as unmeasured, not as safe.
 -- MAGIC With the defaults, the build takes 60 to 90 seconds on a Small serverless SQL warehouse.
 
 -- COMMAND ----------
@@ -89,7 +89,7 @@ hours AS (
   WHERE s.region = sample_region AND s.speed_limit_kph > 0 AND h.harmonic_speed_kph > 0
     AND h.speed_percentiles_kph IS NOT NULL
     AND s.min_lon >= box_west AND s.max_lon <= box_east AND s.min_lat >= box_south AND s.max_lat <= box_north
-    AND h.observation_date BETWEEN first_day AND date_add(last_day, 1)
+    AND h.observation_date BETWEEN date_sub(first_day, 1) AND date_add(last_day, 1)
 ),
 cell_conditions AS (
   SELECT h3_r9, ((dayofweek(local_time) + 5) % 7) * 24 + hour(local_time) AS slot,

@@ -34,8 +34,8 @@ roll-up to resolution 7 hexagons.
 - **An explicit box.** The sample regions reach far past their names, so the area is a
   bounding box rather than the region.
 - **Local time.** Speeds are stored by UTC date and hour. The build reads one extra UTC day
-  and keeps the hours whose local date falls in the week, so each hour of the week is exactly
-  one local day.
+  on each side and keeps the hours whose local date falls in the week, so each hour of the
+  week is exactly one local day.
 - **Unmeasured is not safe.** Hours without speed percentiles are left out, and the driving in
   them counts as unmeasured.
 - **Three measures, kept apart.** The conditions overlap, so they stay separate; their sum is
