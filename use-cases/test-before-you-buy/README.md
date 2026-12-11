@@ -14,8 +14,8 @@ first three. That is enough to answer the question for one of them.
 ## What the notebook does
 
 It runs the checks that work on the samples, for one area set as a bounding box. The numbering
-follows the six checks in TomTom's newsroom article on evaluating traffic data, which links
-here:
+follows the six checks in TomTom's newsroom article
+[How to evaluate traffic data for an insurance risk model before you buy it](https://www.tomtom.com/newsroom/product-focus/how-to-evaluate-traffic-data-for-an-insurance-risk-model-before-you-buy-it/):
 
 - **Check 0, what the samples hold:** every region in the three listings, with its extent and
   its dates.
