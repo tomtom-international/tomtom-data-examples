@@ -1,4 +1,4 @@
-# Databricks
+# Setting up on Databricks
 
 Each Marketplace listing explains how to get the data and carries its getting started
 notebook. This page covers what the listings don't: the use case notebooks, which live only in
@@ -36,7 +36,7 @@ repository to your workspace as a Git folder:
    **Create Git folder**.
 3. To get newer versions later, open the folder and click **Pull**.
 
-To take just one notebook, download its `_databricks.py` file and use **Import** in the
+The notebooks are in the `databricks/` folder of the Git folder. To take just one notebook, download its `_databricks.py` file and use **Import** in the
 workspace.
 
 ## 3. Run

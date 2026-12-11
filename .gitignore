@@ -1,3 +1,9 @@
 __pycache__/
 .DS_Store
 .ipynb_checkpoints/
+
+# Data the Fabric notebooks download or write next to themselves
+fabric/**/area_analytics_sample*/
+fabric/**/orbis_roads_sample/
+fabric/**/collisions_sample/
+fabric/**/*.parquet

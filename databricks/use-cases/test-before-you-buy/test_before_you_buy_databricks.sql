@@ -202,9 +202,9 @@ GROUP BY frc ORDER BY frc
 -- MAGIC
 -- MAGIC Check 3 asks whether the samples give risk features you can explain. Two notebooks build
 -- MAGIC them:
--- MAGIC [`territory-risk-assessment`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/use-cases/insurance/territory-risk-assessment)
+-- MAGIC [`territory-risk-assessment`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/databricks/use-cases/insurance/territory-risk-assessment)
 -- MAGIC in Python, and
--- MAGIC [`territory-risk-sql`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/use-cases/insurance/territory-risk-sql)
+-- MAGIC [`territory-risk-sql`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/databricks/use-cases/insurance/territory-risk-sql)
 -- MAGIC in SQL alone. Both measure driving over the speed limit, with a wide speed spread and in a
 -- MAGIC jam, as vehicle-miles.
 -- MAGIC
@@ -215,6 +215,6 @@ GROUP BY frc ORDER BY frc
 -- MAGIC
 -- MAGIC Check 5 needs claims: a sample cannot show whether the features add lift to your rating
 -- MAGIC plan, because it holds none. The
--- MAGIC [`territory-risk-modeling`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/use-cases/insurance/territory-risk-modeling)
+-- MAGIC [`territory-risk-modeling`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/databricks/use-cases/insurance/territory-risk-modeling)
 -- MAGIC notebook shows how to test that on held-out months and map blocks. Check 6, the license
 -- MAGIC and the history, is a question for TomTom, not a query.
