@@ -20,13 +20,19 @@ sample, import a notebook, and **Run all**.
 
 ### Use cases
 
-Each one answers a single question end to end. It needs the Traffic Stats and Traffic Volumes
-samples, and draws its maps on the roads of the Orbis Maps sample.
+Each one answers a single question end to end with the free Traffic Stats, Traffic Volumes and
+Orbis Maps samples; each README says which samples it needs. The notebooks that draw maps draw
+them on the roads of the Orbis Maps sample.
 
 **Insurance**
 
 - **[Territory risk assessment](databricks/use-cases/insurance/territory-risk-assessment/)**: where and when the risky kilometres are driven: above the speed limit, with a wide spread of speeds, or in a jam. It also shows how one driver's speed compares with the traffic on the same road. No claims data needed.
 - **[Territory risk modeling](databricks/use-cases/insurance/territory-risk-modeling/)**: how far road data gets a pricing model for postcodes with no claims history, and which road features help.
+- **[Territory risk features in SQL](databricks/use-cases/insurance/territory-risk-sql/)**: the three road risk measures of the territory risk assessment in Databricks SQL alone, per H3 cell and hour of the week.
+
+**Evaluating the data**
+
+- **[Test the traffic samples before you buy](databricks/use-cases/test-before-you-buy/)**: SQL checks on the free samples that show what they hold, how much of the roads and the driving they cover, and how many hours have full speed readings.
 
 ### Getting started
 
@@ -47,7 +53,7 @@ the same extents, so the datasets join with each other, which is what the use ca
 ## Microsoft Fabric
 
 Hourly speed, congestion and travel time per ZIP code area (Area Analytics), and the TomTom
-Orbis road network in the Overture schema (Orbis Maps), for the same 162 ZIP codes in Los
+Orbis road network in the Overture schema (Orbis Maps), for the same 164 ZIP codes in Los
 Angeles and Austin. The [Fabric README](fabric/README.md) lists the notebooks and how to run
 them.
 
