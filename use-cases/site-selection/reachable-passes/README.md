@@ -77,7 +77,8 @@ to Brand I. Five figures:
 - **The right brand.** Many stations carry the name of the operator or the shop, not the fuel
   brand. Every station was checked against public fuel-price listings, and 9 of the 35 brands
   in the search data were fixed. The brand comparison names them Brand A to Brand I.
-- **TomTom maps with a free key.** With a free TomTom API key in the `tomtom_api_key` widget,
+- **TomTom maps with a free key.** With a free TomTom API key in the `tomtom_api_key` widget or the Databricks secret
+  `tomtom/api_key`,
   the maps use TomTom Orbis map tiles. Without one, they show OpenStreetMap data on CARTO's free
   tiles. The Search and Routing results are stored in the notebooks, so they need no key. A key
   ends up in the figure outputs, so clear the outputs before you share a run.

@@ -116,6 +116,15 @@ last_date = dbutils.widgets.get("last_date")
 radius_km = float(dbutils.widgets.get("radius_km"))
 own_sites = dbutils.widgets.get("sites").strip()
 TOMTOM_KEY = dbutils.widgets.get("tomtom_api_key").strip()
+if not TOMTOM_KEY:  # or from a Databricks secret, so the key isn't typed into the notebook
+    try:
+        TOMTOM_KEY = dbutils.secrets.get("tomtom", "api_key")
+    except Exception:
+        TOMTOM_KEY = ""
+if not TOMTOM_KEY:
+    print("No TomTom API key, so the maps use CARTO tiles. For TomTom Orbis tiles, enter a free "
+          "key from developer.tomtom.com in the tomtom_api_key widget, or store it as the "
+          "Databricks secret tomtom/api_key.")
 
 CENTERS = {"london": (51.5074, -0.1278), "austin": (30.2672, -97.7431),
            "losangeles": (34.0522, -118.2437), "melbourne": (-37.8136, 144.9631)}

@@ -31,7 +31,7 @@
 # MAGIC | Which roads pass the station, in which direction? | TomTom Traffic Stats, which stores each driving direction of a road as its own segment |
 # MAGIC | How many vehicles pass, in each hour of the week? | TomTom Traffic Volumes |
 # MAGIC | Where do drivers turn in? | The station's access point from the TomTom Search API, checked with the TomTom Routing API. The results are written into the notebook, so you need no API key for them. |
-# MAGIC | What does the area look like? | TomTom Orbis map tiles, with a free TomTom API key in the `tomtom_api_key` widget. Without a key, the maps use OpenStreetMap data on CARTO's free tiles. |
+# MAGIC | What does the area look like? | TomTom Orbis map tiles, with a free TomTom API key in the `tomtom_api_key` widget or the Databricks secret `tomtom/api_key`. Without a key, the maps use OpenStreetMap data on CARTO's free tiles. |
 # MAGIC
 # MAGIC **What you need.** Two free samples on Databricks Marketplace: TomTom Traffic Stats and TomTom
 # MAGIC Traffic Volumes. The insurance use cases use the same samples. The stations are in London, so

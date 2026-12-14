@@ -21,8 +21,8 @@
 # MAGIC London, and, on an animated map, which stations light up hour by hour.
 # MAGIC
 # MAGIC **What you need.** The same two free samples on Databricks Marketplace: TomTom Traffic Stats and
-# MAGIC TomTom Traffic Volumes. For TomTom map tiles, enter a free TomTom API key in the
-# MAGIC `tomtom_api_key` widget.
+# MAGIC TomTom Traffic Volumes. For TomTom Orbis map tiles, enter a free TomTom API key in the
+# MAGIC `tomtom_api_key` widget, or store it as the Databricks secret `tomtom/api_key`.
 
 # COMMAND ----------
 
