@@ -932,8 +932,8 @@ display(pd.DataFrame({
 # MAGIC every fuel station within 5 km. A 35th station has no access point, so
 # MAGIC it is left out. So is any station with no road with a traffic estimate within 60 m of its
 # MAGIC access point: the model knows nothing about it, and a zero would be wrong. The notebook prints
-# MAGIC their names. Only the three stations of section 3 have a routing check. The others use the
-# MAGIC textbook side rule.
+# MAGIC their numbers. Every station here uses the textbook side rule, even the three of section 3,
+# MAGIC so all stations are measured the same way.
 # MAGIC
 # MAGIC Linking each station to the right brand takes care. Many London stations carry the name of the
 # MAGIC company that runs them, or of the shop on the forecourt, not the name of the fuel brand. One
@@ -941,7 +941,7 @@ display(pd.DataFrame({
 # MAGIC station against public fuel-price listings and fixed 9 of the 35 brands that the Search API
 # MAGIC gives: 8 stations were listed under the brand of the shop on the forecourt, not the brand of the
 # MAGIC fuel, and one under another brand. This is a comparison between competitors, so from here on
-# MAGIC the notebook names the brands Brand A to Brand I and the stations by their location only.
+# MAGIC the notebook names the brands Brand A to Brand I and numbers the stations from north to south.
 # MAGIC
 # MAGIC Figure 8 compares the two rankings, and Table 4 lists every station.
 
@@ -951,49 +951,50 @@ if region != "london":
     dbutils.notebook.exit("Sections 9 and 10 use London stations; set region to london.")
 
 # Every fuel station within 5 km of Charing Cross, from a TomTom Search API search in December
-# 2026: brand (checked against public fuel-price listings and named by letter), the station's
-# location, the pin on the map and the access point.
+# 2026, from north to south: brand (checked against public fuel-price listings and named by
+# letter), the pin on the map and the access point.
 BRAND_STATIONS = pd.DataFrame([
-    ("Brand B", "Park Lane", 51.508844, -0.154480, 51.50877, -0.15465),
-    ("Brand A", "Embankment", 51.485272, -0.136322, 51.48528, -0.13633),
-    ("Brand D", "Vauxhall Bridge", 51.492423, -0.137105, 51.49238, -0.13716),
-    ("Brand B", "Marylebone", 51.521993, -0.159528, 51.52185, -0.15947),
-    ("Brand B", "Newington", 51.494411, -0.090823, 51.49422, -0.09082),
-    ("Brand B", "Edgware Road", 51.522813, -0.174446, 51.52291, -0.17428),
-    ("Brand B", "Caledonian Road", 51.537904, -0.116708, 51.53792, -0.11651),
-    ("Brand B", "Camden Road", 51.545593, -0.133332, 51.54568, -0.13355),
-    ("Brand B", "Maida Vale", 51.528273, -0.182149, 51.52812, -0.18193),
-    ("Brand B", "Fulham Road", 51.482816, -0.185811, 51.48294, -0.18603),
-    ("Brand A", "Battersea", 51.478411, -0.148357, 51.47840, -0.14861),
-    ("Brand A", "Old Brompton", 51.491714, -0.179417, 51.49160, -0.17928),
-    ("Brand A", "Southwark Park", 51.492555, -0.059811, 51.49242, -0.05976),
-    ("Brand A", "Victoria", 51.492581, -0.150610, 51.49272, -0.15094),
-    ("Brand A", "Southwark Bridge", 51.503389, -0.095570, 51.50339, -0.09579),
-    ("Brand A", "Bayswater", 51.510677, -0.183955, 51.51048, -0.18392),
-    ("Brand A", "Whitechapel", 51.517999, -0.065436, 51.51780, -0.06528),
-    ("Brand A", "Westbourne", 51.520322, -0.191397, 51.52041, -0.19125),
-    ("Brand A", "Old Street", 51.525343, -0.088958, 51.52550, -0.08900),
-    ("Brand A", "Upper Street", 51.540713, -0.102411, 51.54069, -0.10271),
-    ("Brand A", "York Way", 51.546378, -0.127016, 51.54642, -0.12671),
-    ("Brand A", "Holloway", 51.550272, -0.108772, 51.55017, -0.10899),
-    ("Brand A", "Chelsea", 51.480353, -0.182364, 51.48030, -0.18253),
-    ("Brand D", "St John's Wood", 51.532344, -0.172200, 51.53247, -0.17193),
-    ("Brand C", "Kennington Road", 51.490779, -0.111368, 51.49077, -0.11109),
-    ("Brand C", "City Road", 51.529331, -0.094891, 51.52910, -0.09504),
-    ("Brand C", "Clapham", 51.468919, -0.142841, 51.46880, -0.14273),
-    ("Brand C", "The Highway", 51.509503, -0.063774, 51.50932, -0.06377),
-    ("Brand E", "Bethnal Green", 51.522288, -0.064108, 51.52230, -0.06434),
-    ("Brand E", "Old Kent Road", 51.483406, -0.069283, 51.48341, -0.06949),
-    ("Brand F", "Bermondsey", 51.489942, -0.076084, 51.49013, -0.07650),
-    ("Brand G", "Sloane Avenue", 51.492426, -0.166495, 51.49254, -0.16638),
-    ("Brand H", "Wapping", 51.509177, -0.061043, 51.50937, -0.06095),
-    ("Brand I", "Camberwell", 51.481097, -0.094670, 51.48110, -0.09438),
-], columns=["brand", "label", "pin_lat", "pin_lon", "lat", "lon"])
+    ("Brand A", 51.550272, -0.108772, 51.55017, -0.10899),
+    ("Brand A", 51.546378, -0.127016, 51.54642, -0.12671),
+    ("Brand B", 51.545593, -0.133332, 51.54568, -0.13355),
+    ("Brand A", 51.540713, -0.102411, 51.54069, -0.10271),
+    ("Brand B", 51.537904, -0.116708, 51.53792, -0.11651),
+    ("Brand D", 51.532344, -0.172200, 51.53247, -0.17193),
+    ("Brand C", 51.529331, -0.094891, 51.52910, -0.09504),
+    ("Brand B", 51.528273, -0.182149, 51.52812, -0.18193),
+    ("Brand A", 51.525343, -0.088958, 51.52550, -0.08900),
+    ("Brand B", 51.522813, -0.174446, 51.52291, -0.17428),
+    ("Brand E", 51.522288, -0.064108, 51.52230, -0.06434),
+    ("Brand B", 51.521993, -0.159528, 51.52185, -0.15947),
+    ("Brand A", 51.520322, -0.191397, 51.52041, -0.19125),
+    ("Brand A", 51.517999, -0.065436, 51.51780, -0.06528),
+    ("Brand A", 51.510677, -0.183955, 51.51048, -0.18392),
+    ("Brand C", 51.509503, -0.063774, 51.50932, -0.06377),
+    ("Brand H", 51.509177, -0.061043, 51.50937, -0.06095),
+    ("Brand B", 51.508844, -0.154480, 51.50877, -0.15465),
+    ("Brand A", 51.503389, -0.095570, 51.50339, -0.09579),
+    ("Brand B", 51.494411, -0.090823, 51.49422, -0.09082),
+    ("Brand A", 51.492581, -0.150610, 51.49272, -0.15094),
+    ("Brand A", 51.492555, -0.059811, 51.49242, -0.05976),
+    ("Brand G", 51.492426, -0.166495, 51.49254, -0.16638),
+    ("Brand D", 51.492423, -0.137105, 51.49238, -0.13716),
+    ("Brand A", 51.491714, -0.179417, 51.49160, -0.17928),
+    ("Brand C", 51.490779, -0.111368, 51.49077, -0.11109),
+    ("Brand F", 51.489942, -0.076084, 51.49013, -0.07650),
+    ("Brand A", 51.485272, -0.136322, 51.48528, -0.13633),
+    ("Brand E", 51.483406, -0.069283, 51.48341, -0.06949),
+    ("Brand B", 51.482816, -0.185811, 51.48294, -0.18603),
+    ("Brand I", 51.481097, -0.094670, 51.48110, -0.09438),
+    ("Brand A", 51.480353, -0.182364, 51.48030, -0.18253),
+    ("Brand A", 51.478411, -0.148357, 51.47840, -0.14861),
+    ("Brand C", 51.468919, -0.142841, 51.46880, -0.14273),
+], columns=["brand", "pin_lat", "pin_lon", "lat", "lon"])
+BRAND_STATIONS.insert(1, "label", [f"Station {i}" for i in range(1, len(BRAND_STATIONS) + 1)])
 
 legs = []
 for _, st in BRAND_STATIONS.iterrows():
     xy = to_meters([st.lon], [st.lat])[0]
-    f = frontage(xy, to_meters([st.pin_lon], [st.pin_lat])[0], TURN_IN_FROM.get(st.label))
+    f = frontage(xy, to_meters([st.pin_lon], [st.pin_lat])[0], None)
     if f.empty:
         print(f"{st.label}: no road with a traffic estimate within {SNAP_M} m, so it is left out.")
         continue
@@ -1267,7 +1268,7 @@ display(pd.DataFrame({
 # MAGIC - **Count each driver once.** Road counts can't follow a driver from one station to the
 # MAGIC   next. With trip data, such as TomTom O/D Analysis, a brand's reachable passes can count
 # MAGIC   every driver once across all its stations.
-# MAGIC - **Check every access point.** Run the routing check of section 3 for the other stations
+# MAGIC - **Check every access point.** Run the routing check of section 3 for every station
 # MAGIC   of section 9, so the ranking and the brand split rest on checked access points, not the
 # MAGIC   textbook rule.
 # MAGIC - **Add more signals.** Competitors that drivers pass first, congestion, the share of trucks
