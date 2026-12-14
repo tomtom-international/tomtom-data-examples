@@ -24,7 +24,7 @@ them on the roads of the Orbis Maps sample.
 
 **Fuel retail**
 
-- **[Reachable passes](use-cases/fuel-retail/reachable-passes/)**: how much of the traffic passing three candidate fuel sites can turn in without a U-turn, hour by hour, mapped against every kerb in the city, with a Monte Carlo check of how sure the ranking is.
+- **[Reachable passes](use-cases/fuel-retail/reachable-passes/)**: how much of the traffic passing three candidate fuel sites can turn in without a U-turn, hour by hour, mapped against every roadside spot in the city, with a Monte Carlo check of how sure the ranking is.
 
 **Evaluating the data**
 

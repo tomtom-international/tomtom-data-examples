@@ -5,7 +5,7 @@ How much of the traffic passing a candidate fuel site can turn in.
 ## The question
 
 Fuel retailers judge candidate sites by the traffic that passes them. But a driver on the far
-carriageway of a dual carriageway needs a U-turn to reach the site, and a driver on the far
+roadway of a divided road needs a U-turn to reach the site, and a driver on the far
 side of a busy two-way road has to turn across oncoming traffic. Raw traffic counts all of
 them. Before anyone studies a site in depth, the first question is how much of its traffic
 can turn in at all.
@@ -13,28 +13,28 @@ can turn in at all.
 ## What the notebook does
 
 It picks three candidate sites in the study area, one of each common layout: a dual
-carriageway, a one-way street and a two-way road. You can give your own instead. For each site
+roadway, a one-way street and a two-way road. You can give your own instead. For each site
 it finds the road directions passing it, the side of the road each one is on, and the
 vehicles on it. Then it computes **reachable passes**: vehicles × direction split × side
 weight × turn-in rate.
 
-It then shows the result several ways:
+It tells the story in seven figures, each with a headline written from the numbers of the run:
 
-- one tile per site with passing traffic, reachable passes and the share that can turn in
-- a 3D map of the best kerb in every hexagon of the study area, with the three sites as columns
-- where each site sits among all the kerbs in the city
-- a flow diagram from passing traffic to reachable passes, by side of the road
-- reachable passes in each hour of the week, and as a 24-hour clock for weekdays and weekends
-- the speed of the traffic on the kerb side by hour, from Traffic Stats
-- a close-up of the roads passing each site, with their direction of travel
-- a Monte Carlo test of the model weights, with each site's chance of ranking first
+1. The three sites side by side: passing traffic, reachable passes and the share that can turn in.
+2. Out of every 100 vehicles that pass each site, how many turn in, and why the rest don't.
+3. A close-up of the roads passing each site, which shows why the road layout matters.
+4. A 3D map of the best spot for a station in every hexagon of the study area.
+5. Every stretch of road in the study area ranked by reachable passes, with the three sites
+   marked.
+6. Reachable passes per hour on an average weekday, with the peak called out.
+7. A Monte Carlo test of the model weights: how often each site comes out first.
 
 ## Why it is built this way
 
-- **A proxy, in the open.** The side weights and turn-in rates are judgement, not fitted, and
+- **A proxy, in the open.** The side weights and turn-in rates are judgment, not fitted, and
   each is one constant you can change. Section 8 tests how much the ranking depends on them.
 - **Directions, not roads.** Traffic Stats stores each driving direction as its own row, which
-  is what tells the kerb side from the far side. Drivers keep left in London and Melbourne and
+  is what tells the near side from the far side. Drivers keep left in London and Melbourne and
   right in Austin and Los Angeles, and the notebook follows the region.
 - **No tile service.** The maps are drawn on the TomTom Orbis Maps roads.
 

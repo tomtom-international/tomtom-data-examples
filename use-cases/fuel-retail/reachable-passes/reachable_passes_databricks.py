@@ -1,35 +1,35 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Reachable passes: how much passing traffic can turn in?
+# MAGIC # Reachable passes: How much passing traffic can turn in?
 # MAGIC
-# MAGIC A fuel site on a road with 60,000 vehicles a day sounds like a winner. But a driver on
-# MAGIC the far carriageway of a dual carriageway cannot reach it without a U-turn, and a driver
-# MAGIC on the far side of a busy two-way road has to turn across oncoming traffic. Raw traffic
-# MAGIC counts all of them.
+# MAGIC A road with 60,000 vehicles a day looks like a great place for a fuel station. But not every
+# MAGIC driver on it can get to you. On a divided road, drivers heading the other way would need a
+# MAGIC U-turn. On a busy two-way road, drivers on the far side have to turn across oncoming traffic.
+# MAGIC A raw traffic count includes all of them.
 # MAGIC
-# MAGIC **Reachable passes** counts only the traffic that can turn in: the vehicles passing on
-# MAGIC the side of the road a driver can enter from, weighted by how likely a turn is on that
-# MAGIC kind of road. It is the first question a site analyst asks: is this site worth studying
-# MAGIC at all?
+# MAGIC **Reachable passes** counts only the drivers who can turn in. It takes the vehicles passing on
+# MAGIC the side of the road the site is on, adds a smaller share from the far side where a turn across
+# MAGIC traffic is possible, and weights the result by how often drivers turn in on that kind of road.
+# MAGIC It answers the first question in any site search: is this site worth a closer look?
 # MAGIC
-# MAGIC This notebook computes reachable passes for three candidate fuel sites and compares them
-# MAGIC hour by hour, against each other and against every kerb in the city. It uses an
-# MAGIC explainable proxy, so every step is a line of code you can change.
+# MAGIC This notebook works out reachable passes for three candidate sites. It compares them with each
+# MAGIC other, with every other stretch of road in the city, and hour by hour through the week. Every
+# MAGIC step is a few lines of code that you can read and change.
 # MAGIC
-# MAGIC | Step | Data |
+# MAGIC | Question | TomTom dataset |
 # MAGIC |---|---|
-# MAGIC | Which roads pass the site, in which direction, and on which side | TomTom Traffic Stats directional segments |
-# MAGIC | How many vehicles pass, for every hour of the week | TomTom Traffic Volumes |
-# MAGIC | How fast they pass, hour by hour | TomTom Traffic Stats hourly speeds |
-# MAGIC | The roads the maps are drawn on | TomTom Orbis Maps |
+# MAGIC | Which roads pass the site, in which direction and on which side? | Traffic Stats, which stores each driving direction of a road as its own segment |
+# MAGIC | How many vehicles pass, in each hour of the week? | Traffic Volumes |
+# MAGIC | How fast do they pass, hour by hour? | Traffic Stats hourly speeds |
+# MAGIC | What do the roads look like on the map? | Orbis Maps |
 # MAGIC
-# MAGIC **What you need.** The three free samples from Databricks Marketplace: TomTom Traffic
-# MAGIC Stats, TomTom Traffic Volumes and TomTom Orbis Maps, the same ones the insurance use
-# MAGIC cases use. The `region` widget picks the city. Orbis Maps has no Melbourne extract, so
-# MAGIC there the maps are drawn without roads.
+# MAGIC **What you need.** The three free samples on Databricks Marketplace: TomTom Traffic Stats,
+# MAGIC TomTom Traffic Volumes and TomTom Orbis Maps. These are the same samples the insurance use cases
+# MAGIC use. The `region` widget picks the city. Orbis Maps has no Melbourne extract, so the Melbourne
+# MAGIC maps have no roads drawn under them.
 # MAGIC
-# MAGIC The three sites are hypothetical candidates that the notebook picks from the data. To
-# MAGIC test your own, put them in the `sites` widget.
+# MAGIC The notebook picks the three sites from the data. They are examples, not real stations. To try
+# MAGIC your own, enter them in the `sites` widget.
 
 # COMMAND ----------
 
@@ -57,22 +57,44 @@ def collect(query):
     return frame.toPandas().astype(decimals)
 
 
-# One colour per site, in a fixed order, checked for colour-vision deficiency as a set of three.
+# One color per site, in a fixed order, checked for color-vision deficiency as a set of three.
 SITE_COLORS = ["#257de0", "#f47230", "#00b894"]
-GREY = "#9e9e9e"
+GRAY = "#9e9e9e"
 FONT = dict(family="Inter, Helvetica, Arial, sans-serif", size=13, color="#191919")
-LAYOUT = dict(template="plotly_white", font=FONT, margin=dict(l=40, r=20, t=70, b=40),
-              hoverlabel=dict(font_family=FONT["family"]))
+MUTED = "#666666"
+# Storytelling with data: a white page, no gridlines, gray for context, color for the story.
+LAYOUT = dict(template="simple_white", font=FONT, margin=dict(l=40, r=30, t=100, b=40),
+              hoverlabel=dict(font_family=FONT["family"]), showlegend=False)
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
 def rgb(hex_color, alpha=255):
-    """A hex colour as [r, g, b, alpha], the form pydeck takes."""
+    """A hex color as [r, g, b, alpha], the form pydeck takes."""
     return [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)] + [alpha]
 
 
+def figure_title(number, headline, subtitle=""):
+    """A headline that states what the figure shows, written from this run's numbers, and a
+    gray subtitle that says how to read it."""
+    title = f"<b>Figure {number}.</b> {headline}"
+    if subtitle:
+        title += f"<br><span style='font-size:13px;color:{MUTED}'>{subtitle}</span>"
+    return dict(text=title, x=0.01, xanchor="left", yref="container", y=1, yanchor="top",
+                pad=dict(t=14))
+
+
+def label(site):
+    """'Site A · divided road' as 'Site A (divided road)', for headlines."""
+    name, _, kind = site.partition(" · ")
+    return f"{name} ({kind})" if kind else name
+
+
+def swatch(color, label):
+    return f"<span style='color:{color}'>■</span> {label}"
+
+
 def rgba(hex_color, opacity):
-    """A hex colour with an opacity from 0 to 1, as CSS, the form Plotly takes."""
+    """A hex color with an opacity from 0 to 1, as CSS, the form Plotly takes."""
     r, g, b, _ = rgb(hex_color)
     return f"rgba({r},{g},{b},{opacity})"
 
@@ -85,7 +107,7 @@ dbutils.widgets.text("region", "london", "Region: london, austin, losangeles or 
 dbutils.widgets.text("vintage_year", "2025", "Traffic Volumes vintage")
 dbutils.widgets.text("first_date", "2025-09-01", "First Traffic Stats date, UTC")
 dbutils.widgets.text("last_date", "2025-09-07", "Last Traffic Stats date, UTC")
-dbutils.widgets.text("radius_km", "5", "Study area radius around the centre, km")
+dbutils.widgets.text("radius_km", "5", "Study area radius around the center, km")
 dbutils.widgets.text("sites", "", "Your own sites: name,lat,lon; name,lat,lon (empty: pick 3)")
 
 stats = dbutils.widgets.get("stats_catalog") + ".traffic_stats_batch"
@@ -98,12 +120,13 @@ last_date = dbutils.widgets.get("last_date")
 radius_km = float(dbutils.widgets.get("radius_km"))
 own_sites = dbutils.widgets.get("sites").strip()
 
-CENTRES = {"london": (51.5074, -0.1278), "austin": (30.2672, -97.7431),
+CENTERS = {"london": (51.5074, -0.1278), "austin": (30.2672, -97.7431),
            "losangeles": (34.0522, -118.2437), "melbourne": (-37.8136, 144.9631)}
-if region not in CENTRES:
-    raise ValueError(f"Unknown region '{region}'. Use one of {', '.join(CENTRES)}.")
-centre_lat, centre_lon = CENTRES[region]
-# Drivers keep left in the UK and Australia, so the kerb a driver can pull in to is on the left.
+if region not in CENTERS:
+    raise ValueError(f"Unknown region '{region}'. Use one of {', '.join(CENTERS)}.")
+center_lat, center_lon = CENTERS[region]
+# Drivers keep left in the UK and Australia, so there the near side, where a driver can pull
+# straight in, is to the driver's left.
 DRIVE_ON_LEFT = region in ("london", "melbourne")
 
 for schema in (stats, volumes, maps):
@@ -119,24 +142,24 @@ for schema in (stats, volumes, maps):
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## 1. The roads, their directions and their traffic
+# MAGIC ## 1. The roads and their traffic
 # MAGIC
-# MAGIC Traffic Stats stores one row per **direction** of a road: a two-way street is two rows
-# MAGIC whose lines run in opposite directions, and each carriageway of a dual carriageway is
-# MAGIC one row of its own. That is what tells us which side of the road a driver is on.
-# MAGIC Traffic Volumes gives the vehicles per day and per hour of the week on each road.
+# MAGIC Traffic Stats stores each driving direction as its own segment. A two-way street is two
+# MAGIC segments that run in opposite directions. Each side of a divided road is a separate segment.
+# MAGIC This is what lets the notebook tell which side of the road a driver is on.
 # MAGIC
-# MAGIC Both datasets are TomTom roads, so each direction finds its traffic estimate by lying
-# MAGIC on the same line. The notebook works in local metres, which keeps distances and sides
-# MAGIC simple.
+# MAGIC Traffic Volumes gives the vehicles per day on each road, and how they spread over the 168 hours
+# MAGIC of an average week. Both datasets use TomTom roads, so each direction picks up the traffic of
+# MAGIC the road line it sits on. The notebook measures everything in meters around the center of the
+# MAGIC study area.
 
 # COMMAND ----------
 
 # The study area as H3 cells of resolution 9 (about 0.1 km² each), the cell both datasets carry.
-centre_cell = h3.latlng_to_cell(centre_lat, centre_lon, 9)
-# Neighbouring cells are sqrt(3) edge lengths apart.
+center_cell = h3.latlng_to_cell(center_lat, center_lon, 9)
+# Neighboring cells are sqrt(3) edge lengths apart.
 rings = int(radius_km * 1000 / (np.sqrt(3) * h3.average_hexagon_edge_length(9, unit="m"))) + 1
-study_cells = pd.DataFrame({"cell": sorted(h3.grid_disk(centre_cell, rings))})
+study_cells = pd.DataFrame({"cell": sorted(h3.grid_disk(center_cell, rings))})
 study_cells["cell_int"] = [str(h3.str_to_int(c)) for c in study_cells.cell]
 spark.createDataFrame(study_cells).createOrReplaceTempView("study_cells")
 # The H3 column may be stored as text or as a number, so the join accepts both.
@@ -156,26 +179,26 @@ traffic = collect(f"""
       AND {IN_STUDY.format(col="h3_r9")}
     """)
 if directions.empty or traffic.empty:
-    raise ValueError(f"No roads found within {radius_km} km of the centre of {region}. Check "
+    raise ValueError(f"No roads found within {radius_km} km of the center of {region}. Check "
                      f"the region and the vintage year.")
 
-LAT0 = np.radians(centre_lat)
+LAT0 = np.radians(center_lat)
 
 
-def to_metres(lon, lat):
-    """Local equirectangular metres around the study centre. Good to a few centimetres over
-    tens of kilometres, which is all a kerb-side question needs."""
-    return np.c_[(np.asarray(lon) - centre_lon) * 111_320 * np.cos(LAT0),
-                 (np.asarray(lat) - centre_lat) * 110_540]
+def to_meters(lon, lat):
+    """Local equirectangular meters around the study center. Good to a few centimeters over
+    tens of kilometers, which is all a side-of-the-road question needs."""
+    return np.c_[(np.asarray(lon) - center_lon) * 111_320 * np.cos(LAT0),
+                 (np.asarray(lat) - center_lat) * 110_540]
 
 
 def to_lonlat(xy):
     xy = np.atleast_2d(xy)
-    return np.c_[centre_lon + xy[:, 0] / (111_320 * np.cos(LAT0)), centre_lat + xy[:, 1] / 110_540]
+    return np.c_[center_lon + xy[:, 0] / (111_320 * np.cos(LAT0)), center_lat + xy[:, 1] / 110_540]
 
 
 def project(wkt):
-    return shapely.transform(shapely.from_wkt(wkt), lambda c: to_metres(c[:, 0], c[:, 1]))
+    return shapely.transform(shapely.from_wkt(wkt), lambda c: to_meters(c[:, 0], c[:, 1]))
 
 
 directions["line"] = project(directions.geometry_wkt.to_numpy())
@@ -201,29 +224,31 @@ shared = directions.new_segment_id.map(directions.new_segment_id.value_counts())
 directions["two_way"] = np.array([k in reverse for k in keys]) | shared.to_numpy()
 directions = directions.reset_index(drop=True)
 print(f"{len(directions):,} road directions with a traffic estimate within {radius_km:g} km "
-      f"of the centre of {region}, {directions.two_way.mean():.0%} of them on two-way roads.")
+      f"of the center of {region}, {directions.two_way.mean():.0%} of them on two-way roads.")
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## 2. The reachable passes model
+# MAGIC ## 2. The model
 # MAGIC
-# MAGIC For each direction of road that passes a site:
+# MAGIC For each driving direction that passes a site, the notebook multiplies four numbers:
 # MAGIC
-# MAGIC 1. **Direction split.** A two-way road's daily traffic is split 50/50 between its two
-# MAGIC    directions. A one-way road or carriageway keeps all of it.
-# MAGIC 2. **Side of the road.** Traffic on the kerb side can pull straight in (weight 1). On a
-# MAGIC    two-way road, traffic on the far side has to turn across oncoming traffic (weight
-# MAGIC    0.3). On a one-way street both kerbs are easy (weight 1). The far carriageway of a dual
-# MAGIC    carriageway needs a U-turn (weight 0).
-# MAGIC 3. **Turn-in rate.** The share of reachable drivers who would turn in, which rises on
-# MAGIC    slower, more local roads: `0.05 + 0.05 × frc / 7`, where the road class `frc` runs
-# MAGIC    from 0 (motorway) to 7 (local road).
+# MAGIC 1. **Vehicles.** The daily traffic of the road from Traffic Volumes.
+# MAGIC 2. **Direction split.** A two-way road carries half its traffic in each direction. A one-way
+# MAGIC    road carries all of it in one.
+# MAGIC 3. **Side weight.** The *near side* is the side of the road the site is on. Drivers there can
+# MAGIC    pull straight in, so they count in full (weight 1). On a two-way road, drivers on the far
+# MAGIC    side have to turn across oncoming traffic, so they count for 0.3. On a one-way street,
+# MAGIC    drivers can turn in from either side (weight 1). On a divided road, drivers on the other
+# MAGIC    side need a U-turn, so they count for nothing (weight 0).
+# MAGIC 4. **Turn-in rate.** The share of those drivers who turn in. It is higher on slower, local
+# MAGIC    roads: `0.05 + 0.05 × frc / 7`, where the road class `frc` runs from 0 (freeway) to 7
+# MAGIC    (local street).
 # MAGIC
-# MAGIC **Reachable passes = vehicles × direction split × side weight × turn-in rate**, summed
-# MAGIC over the directions passing the site. It is an index of daily turn-in opportunities, not
-# MAGIC a sales forecast. The weights are judgement, not fitted, so section 8 tests how much the
-# MAGIC ranking depends on them.
+# MAGIC **Reachable passes = vehicles × direction split × side weight × turn-in rate**, added up over
+# MAGIC the directions passing the site. The result is a daily count of turn-in opportunities. It is
+# MAGIC not a sales forecast. The weights are reasoned guesses, not fitted values, so section 8 tests
+# MAGIC how much the ranking depends on them.
 
 # COMMAND ----------
 
@@ -231,9 +256,9 @@ TWO_WAY_SHARE = 0.5      # share of a two-way road's traffic in each direction
 ACROSS_WEIGHT = 0.3      # far side of a two-way road: a turn across oncoming traffic
 TURN_BASE, TURN_SLOPE = 0.05, 0.05
 SNAP_M = 40              # how far from the site a passing road may be
-KERB = "kerb side"
-SIDE_WEIGHTS = {KERB: 1.0, "far side, one-way street": 1.0, "far side, across traffic": ACROSS_WEIGHT,
-                "far carriageway, needs a U-turn": 0.0}
+NEAR = "near side"  # the side of the road the site is on
+SIDE_WEIGHTS = {NEAR: 1.0, "far side, one-way street": 1.0, "far side, across traffic": ACROSS_WEIGHT,
+                "opposite roadway, needs a U-turn": 0.0}
 
 
 def travel_direction(line, at, bearing_deg):
@@ -270,19 +295,19 @@ def frontage(site_xy, roads=directions):
         p = line.interpolate(at)
         d = travel_direction(line, at, bearing)
         left.append(d[0] * (site.y - p.y) - d[1] * (site.x - p.x) > 0)
-    near["on_kerb_side"] = np.array(left) == DRIVE_ON_LEFT
+    near["on_near_side"] = np.array(left) == DRIVE_ON_LEFT
     # Two directions on the same side would count one stream of traffic twice, so keep the
     # nearest direction on each side.
-    near = near.sort_values("distance_m").drop_duplicates("on_kerb_side")
+    near = near.sort_values("distance_m").drop_duplicates("on_near_side")
     closest = near.distance_m.min()
 
     def side(row):
-        if row.on_kerb_side:
-            return KERB
+        if row.on_near_side:
+            return NEAR
         if row.two_way:
             return "far side, across traffic"
         return "far side, one-way street" if row.distance_m == closest \
-            else "far carriageway, needs a U-turn"
+            else "opposite roadway, needs a U-turn"
 
     near["side"] = near.apply(side, axis=1)
     near["vehicles"] = near.aadt * np.where(near.two_way, TWO_WAY_SHARE, 1.0)
@@ -296,15 +321,16 @@ def frontage(site_xy, roads=directions):
 # MAGIC %md
 # MAGIC ## 3. Three candidate sites
 # MAGIC
-# MAGIC Unless you gave your own sites, the notebook picks three road layouts a fuel retailer
-# MAGIC meets every day, each the busiest of its kind in the study area:
+# MAGIC If the `sites` widget is empty, the notebook picks three road layouts that fuel retailers deal
+# MAGIC with every day. Each is the busiest road of its kind in the study area:
 # MAGIC
-# MAGIC - **Site A, dual carriageway**: a fast main road whose two directions are separate.
-# MAGIC - **Site B, one-way street**: an urban road with all its traffic in one direction.
-# MAGIC - **Site C, two-way road**: a main road with both directions on one carriageway.
+# MAGIC - **Site A, divided road.** A fast main road with its two directions on separate roadways.
+# MAGIC - **Site B, one-way street.** An urban street with all its traffic in one direction.
+# MAGIC - **Site C, two-way road.** A main road with both directions on one roadway.
 # MAGIC
-# MAGIC Each site sits 20 m from the road on the kerb side, as a forecourt would. Motorways,
-# MAGIC slip roads and roundabouts are left out, and the sites are at least 1 km apart.
+# MAGIC Each site sits 20 m from the road, on the near side, where a station's lot would be. Freeways,
+# MAGIC ramps and roundabouts are left out, and the sites are at least 1 km apart. The table lists the
+# MAGIC road directions that pass each site and what each one adds.
 
 # COMMAND ----------
 
@@ -315,14 +341,14 @@ pickable = directions[
 ].copy()
 speed_limit = pickable.speed_limit_kph.fillna(0)
 ARCHETYPES = [
-    ("Site A · dual carriageway", ~pickable.two_way & (pickable.frc <= 2) & (speed_limit >= 60)),
+    ("Site A · divided road", ~pickable.two_way & (pickable.frc <= 2) & (speed_limit >= 60)),
     ("Site B · one-way street", ~pickable.two_way & (pickable.frc >= 3) & (speed_limit <= 50)),
     ("Site C · two-way road", pickable.two_way & pickable.frc.between(2, 3)),
 ]
 
 
-def kerb_point(line, bearing_deg):
-    """A point OFFSET_M from the middle of a direction's line, on its kerb side."""
+def roadside_point(line, bearing_deg):
+    """A point OFFSET_M from the middle of a direction's line, on its near side."""
     at = line.length / 2
     p, d = line.interpolate(at), travel_direction(line, at, bearing_deg)
     normal = np.array([-d[1], d[0]]) * (1 if DRIVE_ON_LEFT else -1)
@@ -333,11 +359,11 @@ sites = []
 if own_sites:
     for part in own_sites.split(";"):
         name, lat, lon = [x.strip() for x in part.split(",")]
-        sites.append({"site": name, "xy": to_metres([float(lon)], [float(lat)])[0]})
+        sites.append({"site": name, "xy": to_meters([float(lon)], [float(lat)])[0]})
 else:
     for name, mask in ARCHETYPES:
         for _, row in pickable[mask].sort_values("aadt", ascending=False).iterrows():
-            xy = kerb_point(row.line, row.bearing_deg)
+            xy = roadside_point(row.line, row.bearing_deg)
             if all(np.hypot(*(xy - s["xy"])) > 1000 for s in sites) and \
                     row.street_name not in {s["street"] for s in sites}:
                 sites.append({"site": name, "xy": xy, "street": row.street_name})
@@ -372,6 +398,9 @@ display(front[["site", "street_name", "side", "two_way", "frc", "aadt", "vehicle
 
 # MAGIC %md
 # MAGIC ## 4. The sites at a glance
+# MAGIC
+# MAGIC Figure 1 puts the three sites side by side. The big number is the reachable passes per day.
+# MAGIC The line under it compares that with all the vehicles that pass the site.
 
 # COMMAND ----------
 
@@ -385,34 +414,179 @@ tiles = "".join(f"""
     <div style="font-size:13px;color:#191919;">{row.passing:,.0f} vehicles pass ·
          <b>{row.share:.1%}</b> can turn in</div>
   </div>""" for name, row in summary.iterrows())
-displayHTML(f"""<div style="display:flex;gap:16px;flex-wrap:wrap;font-family:{FONT['family']};
+best, busiest = summary.reachable.idxmax(), summary.passing.idxmax()
+headline = (f"{label(best)} gets the most reachable passes: {summary.reachable[best]:,.0f} a day"
+            if best == busiest else
+            f"{label(busiest)} has the most traffic, but {label(best)} gets the most reachable passes")
+displayHTML(f"""<div style="font-family:{FONT['family']};font-size:17px;color:#191919;
+                margin:4px 4px 12px;"><b>Figure 1.</b> {html.escape(headline)}</div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;font-family:{FONT['family']};
                 padding:4px;">{tiles}</div>""")
+
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## 5. Every kerb in the city, and where the sites stand
+# MAGIC ## 5. Why most passing traffic never turns in
 # MAGIC
-# MAGIC The same model runs for a hypothetical site on the kerb of **every** road direction in
-# MAGIC the study area: its own traffic on the kerb side, plus, on a two-way road, the opposite
-# MAGIC direction across traffic. Each hexagon rises with the best kerb inside it. The columns
-# MAGIC are the three sites. Drag to rotate, scroll to zoom, hover for numbers.
+# MAGIC A busy road is not the same as a good site. Figure 2 takes 100 vehicles that pass each site and
+# MAGIC shows what happens to them. Most drive past: some could have turned in easily, some would have
+# MAGIC to turn across oncoming traffic and some would need a U-turn. Only the colored squares become
+# MAGIC reachable passes. Hover over a square to see its group.
+
+# COMMAND ----------
+
+# Where the passing traffic of each site goes, as a share of all the vehicles that pass it.
+GROUPS = [("turn in", None),
+          ("could turn in easily, but drive past", "#d5d9df"),
+          ("would have to turn across traffic", "#a3abb6"),
+          ("would need a U-turn", "#5f6b7a")]
+
+
+def per_hundred(f):
+    """Split the site's passing vehicles into the four groups, as whole squares out of 100."""
+    easy = f.side_weight == 1
+    across = f.side == "far side, across traffic"
+    counts = np.array([
+        f.reachable.sum(),
+        (f.vehicles - f.reachable)[easy].sum(),
+        (f.vehicles - f.reachable)[across].sum(),
+        f.vehicles[f.side_weight == 0].sum()])
+    raw = 100 * counts / counts.sum()
+    squares = np.floor(raw).astype(int)
+    # Largest remainder, so the squares add up to 100. A site with any reachable passes keeps
+    # at least one colored square.
+    for k in np.argsort(raw - squares)[::-1][:100 - squares.sum()]:
+        squares[k] += 1
+    if counts[0] > 0 and squares[0] == 0:
+        squares[0], squares[np.argmax(squares)] = 1, squares[np.argmax(squares)] - 1
+    return squares, raw
+
+
+fig = make_subplots(rows=1, cols=len(NAMES), horizontal_spacing=0.06,
+                    subplot_titles=[f"<b>{n}</b><br><span style='color:{MUTED}'>"
+                                    f"{summary.passing[n]:,.0f} vehicles pass a day</span>"
+                                    for n in NAMES])
+share = {}
+for i, name in enumerate(NAMES, start=1):
+    squares, raw = per_hundred(front[front.site == name])
+    share[name] = raw[0]
+    colors = sum(([COLOR[name] if c is None else c] * k
+                  for (_, c), k in zip(GROUPS, squares)), [])
+    groups = sum(([g] * k for (g, _), k in zip(GROUPS, squares)), [])
+    cell = np.arange(100)
+    fig.add_trace(go.Scatter(
+        x=cell % 10, y=cell // 10, mode="markers", customdata=groups,
+        marker=dict(symbol="square", size=17, color=colors, line=dict(color="#ffffff", width=1)),
+        hovertemplate="%{customdata}<extra></extra>"), row=1, col=i)
+    fig.add_annotation(x=4.5, y=-1.6, row=1, col=i, showarrow=False, font=dict(size=14),
+                       text=f"<b>{raw[0]:.1f}</b> of every 100 turn in")
+    fig.update_xaxes(visible=False, range=[-0.7, 9.7], row=1, col=i)
+    fig.update_yaxes(visible=False, range=[-2.4, 9.7], scaleanchor=f"x{'' if i == 1 else i}",
+                     row=1, col=i)
+top, low = max(share, key=share.get), min(share, key=share.get)
+key = " · ".join([swatch("#257de0", "turn in (site color)")]
+                 + [swatch(c, g) for g, c in GROUPS[1:]])
+fig.update_layout(**{**LAYOUT, "margin": dict(l=20, r=20, t=150, b=20)}, height=470,
+                  title=figure_title(
+                      2, f"{top.split(' · ')[0]} turns {share[top]:.1f} of every 100 passing "
+                         f"vehicles into reachable passes, {low.split(' · ')[0]} only "
+                         f"{share[low]:.1f}",
+                      f"Each square is one of every 100 vehicles that pass the site.<br>{key}"))
+fig.show()
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Figure 3 shows why the sites differ. It zooms in on each one: the star is the site and each line
+# MAGIC is one driving direction, with an arrow for the direction of travel. Traffic on a solid colored
+# MAGIC line can pull straight in. Traffic on a dashed colored line has to turn across oncoming traffic.
+# MAGIC Traffic on a gray line would need a U-turn. Hover over a line to see its numbers.
+
+# COMMAND ----------
+
+VIEW_M = 180
+fig = make_subplots(rows=1, cols=len(NAMES), subplot_titles=NAMES, horizontal_spacing=0.03)
+for i, s in enumerate(sites, start=1):
+    box = shapely.box(*(s["xy"] - VIEW_M), *(s["xy"] + VIEW_M))
+    local = directions[shapely.intersects(directions.line.to_numpy(), box)]
+    for line in shapely.intersection(local.line.to_numpy(), box):
+        for part in shapely.get_parts(line):
+            xy = np.asarray(part.coords) - s["xy"]
+            fig.add_trace(go.Scatter(x=xy[:, 0], y=xy[:, 1], mode="lines", hoverinfo="skip",
+                                     line=dict(color="#dddddd", width=4), showlegend=False),
+                          row=1, col=i)
+    for _, r in front[front.site == s["site"]].iterrows():
+        part = shapely.intersection(r.line, box)
+        if part.is_empty:
+            continue
+        part = max(shapely.get_parts(part), key=lambda g: g.length)
+        if r.two_way:
+            # The two directions of a two-way road share one line; draw each on its own side.
+            part = shapely.offset_curve(part, 5 if DRIVE_ON_LEFT else -5)
+        xy = np.asarray(part.coords) - s["xy"]
+        reachable = r.side_weight > 0
+        style = dict(color=s["color"] if reachable else GRAY, width=6,
+                     dash="solid" if r.side_weight == 1 else "dash")
+        fig.add_trace(go.Scatter(
+            x=xy[:, 0], y=xy[:, 1], mode="lines", line=style, showlegend=False,
+            hovertemplate=f"{html.escape(str(r.street_name))}<br>{r.side}<br>"
+                          f"{r.vehicles:,.0f} vehicles a day<br>"
+                          f"{r.reachable:,.0f} reachable passes<extra></extra>"),
+            row=1, col=i)
+        a, b = xy[len(xy) // 2 - 1], xy[len(xy) // 2]
+        axis = "" if i == 1 else str(i)
+        fig.add_annotation(x=b[0], y=b[1], ax=a[0], ay=a[1], xref=f"x{axis}", yref=f"y{axis}",
+                           axref=f"x{axis}", ayref=f"y{axis}", showarrow=True, arrowhead=3,
+                           arrowsize=1.6, arrowwidth=2,
+                           arrowcolor=s["color"] if reachable else GRAY, text="")
+    fig.add_trace(go.Scatter(x=[0], y=[0], mode="markers", showlegend=False,
+                             marker=dict(symbol="star", size=20, color=s["color"],
+                                         line=dict(color="#ffffff", width=2)),
+                             hovertemplate=f"{s['site']}<extra></extra>"), row=1, col=i)
+    axis = "" if i == 1 else str(i)
+    fig.update_xaxes(range=[-VIEW_M, VIEW_M], visible=False, row=1, col=i)
+    fig.update_yaxes(range=[-VIEW_M, VIEW_M], visible=False, scaleanchor=f"x{axis}",
+                     row=1, col=i)
+fig.update_layout(**{**LAYOUT, "margin": dict(l=20, r=20, t=130, b=20)}, height=480,
+                  plot_bgcolor="#fafafa",
+                  title=figure_title(
+                      3, "The road layout decides who can turn in",
+                      f"The roads passing each site, {2 * VIEW_M} m across. ★ the site · solid: "
+                      "can pull straight in · dashed: has to turn across traffic · gray: needs a "
+                      "U-turn"))
+fig.show()
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 6. How the sites compare with the rest of the city
+# MAGIC
+# MAGIC To judge a site you also need to know what else is out there. The notebook runs the same model
+# MAGIC for a station beside every road direction in the study area: the drivers on that direction,
+# MAGIC plus, on a two-way road, the drivers going the other way who could turn across.
+# MAGIC
+# MAGIC Figure 4 maps the result, and shows how much one city's road data can tell you at a glance. The
+# MAGIC study area is cut into hexagons of about 0.1 km². Each hexagon rises with the best spot inside
+# MAGIC it, so tall, bright hexagons are where a station would see the most reachable passes. The three
+# MAGIC colored columns are the candidate sites. Drag to tilt and rotate, scroll to zoom and hover for
+# MAGIC the numbers.
 
 # COMMAND ----------
 
 turn = TURN_BASE + TURN_SLOPE * directions.frc / 7
-directions["kerb_potential"] = np.where(
+directions["roadside_potential"] = np.where(
     directions.two_way,
     directions.aadt * TWO_WAY_SHARE * turn * (1 + ACROSS_WEIGHT),
     directions.aadt * turn)
-hexes = (directions.groupby("h3_r9").kerb_potential.max().rename("potential").reset_index())
+hexes = (directions.groupby("h3_r9").roadside_potential.max().rename("potential").reset_index())
 # The hexagon layer needs H3 cells as text.
 hexes["hex"] = [c if not c.isdigit() else h3.int_to_str(int(c)) for c in hexes.h3_r9]
 top = hexes.potential.quantile(0.99)
 hexes["t"] = (hexes.potential / top).clip(0, 1)
 hexes["fill"] = [[int(30 + 60 * t), int(80 + 120 * t), int(140 + 115 * t), int(60 + 170 * t)]
                  for t in hexes.t]
-hexes["label"] = [f"best kerb: {p:,.0f} reachable passes a day" for p in hexes.potential]
+hexes["label"] = [f"best spot: {p:,.0f} reachable passes a day" for p in hexes.potential]
 
 # The Orbis roads are the base map, so the map needs no tile service.
 west, south = to_lonlat([-radius_km * 1000, -radius_km * 1000])[0]
@@ -443,7 +617,7 @@ columns = pd.DataFrame([{
 height = radius_km * 1000 / 3 / columns.reachable.max()
 hexes["elevation"] = hexes.potential.clip(upper=top)
 
-# Plain records, which pydeck serialises under every pandas version.
+# Plain records, which pydeck serializes under every pandas version.
 deck = pdk.Deck(
     layers=[
         pdk.Layer("PathLayer", road_paths.to_dict("records"), get_path="path", get_width="width",
@@ -458,7 +632,7 @@ deck = pdk.Deck(
                   get_position="top", get_text="short", get_color=[255, 255, 255],
                   get_size=15, get_alignment_baseline="'bottom'"),
     ],
-    initial_view_state=pdk.ViewState(latitude=centre_lat, longitude=centre_lon,
+    initial_view_state=pdk.ViewState(latitude=center_lat, longitude=center_lon,
                                      zoom=11.2, pitch=55, bearing=-20),
     map_provider=None,
     map_style=None,
@@ -466,68 +640,65 @@ deck = pdk.Deck(
 )
 page = deck.to_html(as_string=True, notebook_display=False)
 page = page.replace("<head>", "<head><style>html,body{margin:0;background:#0d1117;}</style>", 1)
+legend = (f'<div style="position:absolute;top:12px;left:16px;z-index:10;color:#e6edf3;'
+          f'font-family:{FONT["family"]};pointer-events:none;">'
+          f'<div style="font-size:17px;"><b>Figure 4.</b> Where the reachable passes are in the study area</div>'
+          f'<div style="font-size:12px;color:#9da7b3;margin-top:4px;">Hexagon height and brightness: '
+          f'the best spot for a station in each 0.1 km² hexagon. Columns: the three candidate sites.'
+          f'</div></div>')
+page = page.replace("<body>", "<body>" + legend, 1)
 displayHTML(page)
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC How rare is each site? The distribution of the kerb potential over every road direction
-# MAGIC in the study area, on a log scale, with the three sites marked.
+# MAGIC Figure 5 turns the map into a ranking. Every stretch of road in the study area sits on the line,
+# MAGIC from the most reachable passes on the left to the fewest on the right. Each site is marked at
+# MAGIC its own rank. The vertical axis uses a log scale, because a few main roads carry far more than
+# MAGIC the many quiet side streets.
 
 # COMMAND ----------
 
-values = directions.kerb_potential[directions.kerb_potential > 0]
-fig = go.Figure(go.Histogram(x=np.log10(values), nbinsx=70, marker_color="#c9d3df",
-                             marker_line=dict(color="#ffffff", width=1), hoverinfo="skip"))
+ranked = (directions[directions.roadside_potential > 0]
+          .sort_values("roadside_potential", ascending=False).reset_index(drop=True))
+ranked["rank_pct"] = 100 * (np.arange(len(ranked)) + 0.5) / len(ranked)
+# Thin the line to about 2,000 points; it looks the same and the page stays light.
+line = ranked.iloc[np.unique(np.linspace(0, len(ranked) - 1, 2000).astype(int))]
+fig = go.Figure(go.Scatter(
+    x=line.rank_pct, y=line.roadside_potential, mode="lines",
+    line=dict(color="#b8bfc8", width=2),
+    customdata=line.street_name.fillna("unnamed road"), name="Every stretch of road",
+    hovertemplate="%{customdata}<br>%{y:,.0f} reachable passes a day<br>"
+                  "top %{x:.1f}% of the study area<extra></extra>"))
+beats = {}
 for s in sites:
     v = summary.reachable[s["site"]]
-    pct = (values < v).mean()
-    fig.add_vline(x=np.log10(v), line=dict(color=s["color"], width=3))
-    fig.add_annotation(x=np.log10(v), y=1, yref="paper", yanchor="bottom", showarrow=False,
-                       text=f"<b>{s['site'].split(' · ')[0]}</b><br>top {1 - pct:.1%}",
-                       font=dict(color="#191919", size=12))
-ticks = [1, 3, 10, 30, 100, 300, 1000, 3000, 10000]
-fig.update_layout(**LAYOUT, height=380, showlegend=False, bargap=0,
-                  title="Reachable passes per day of every kerb in the study area",
-                  xaxis=dict(title="Reachable passes per day (log scale)",
-                             tickvals=np.log10(ticks), ticktext=[f"{t:,}" for t in ticks]),
-                  yaxis=dict(title="Road directions", gridcolor="#eeeeee"))
-fig.show()
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ## 6. Where the passing traffic goes
-# MAGIC
-# MAGIC Follow the vehicles that pass each site from left to right: which side of the road they
-# MAGIC are on, and how many of them become reachable passes. The width of each band is
-# MAGIC vehicles per day.
-
-# COMMAND ----------
-
-STAGES = list(SIDE_WEIGHTS) + ["reachable passes", "drive past"]
-labels = NAMES + STAGES
-index = {name: i for i, name in enumerate(labels)}
-src, dst, val, col, hover = [], [], [], [], []
-for _, r in front.iterrows():
-    color = COLOR[r.site]
-    for a, b, v in [(r.site, r.side, r.vehicles),
-                    (r.side, "reachable passes", r.reachable),
-                    (r.side, "drive past", r.vehicles - r.reachable)]:
-        if v > 0:
-            src.append(index[a]); dst.append(index[b]); val.append(v)
-            col.append(rgba(color, 0.55)); hover.append(r.site)
-node_colors = [COLOR[n] for n in NAMES] + ["#5b6b7f"] * len(SIDE_WEIGHTS) + ["#191919", "#d0d0d0"]
-fig = go.Figure(go.Sankey(
-    arrangement="snap", valueformat=",.0f", valuesuffix=" vehicles a day",
-    node=dict(label=labels, color=node_colors, pad=18, thickness=16,
-              line=dict(color="#ffffff", width=2)),
-    link=dict(source=src, target=dst, value=val, color=col, customdata=hover,
-              hovertemplate="%{customdata}<br>%{source.label} → %{target.label}"
-                            "<br>%{value}<extra></extra>"),
-))
-fig.update_layout(**LAYOUT, height=520,
-                  title="From passing traffic to reachable passes, vehicles per day")
+    beats[s["site"]] = (ranked.roadside_potential < v).mean()
+    x = 100 * (1 - beats[s["site"]])
+    fig.add_trace(go.Scatter(
+        x=[x], y=[v], mode="markers", name=s["site"],
+        marker=dict(size=14, color=s["color"], line=dict(color="#ffffff", width=2)),
+        hovertemplate=f"{s['site']}<br>{v:,.0f} reachable passes a day<br>"
+                      f"more than {beats[s['site']]:.0%} of road stretches<extra></extra>"))
+    fig.add_annotation(x=x, y=np.log10(v), showarrow=True, arrowhead=0, ax=60, ay=-28,
+                       arrowcolor=s["color"], font=dict(size=12),
+                       text=f"<b>{s['site'].split(' · ')[0]}</b> · top {x:.1f}%")
+top_site = max(beats, key=beats.get)
+quiet = ranked.iloc[int(0.85 * (len(ranked) - 1))]
+fig.add_annotation(x=quiet.rank_pct, y=np.log10(quiet.roadside_potential), ax=-10, ay=-60,
+                   arrowhead=0, arrowcolor=MUTED, font=dict(size=12, color=MUTED),
+                   text="most stretches are quiet side streets")
+fig.update_layout(**LAYOUT, height=440,
+                  title=figure_title(
+                      5, f"{label(top_site)} beats {beats[top_site]:.0%} of the {len(ranked):,} stretches "
+                         "of road in the study area",
+                      "Every stretch of road, ranked by the reachable passes a station beside it "
+                      "would get"),
+                  xaxis=dict(title="Stretches of road, from the most reachable passes to the "
+                                   "fewest", range=[0, 100], ticksuffix="%"),
+                  yaxis=dict(title="Reachable passes per day (log scale)", type="log",
+                             tickvals=[10, 30, 100, 300, 1000, 3000, 10000],
+                             ticktext=["10", "30", "100", "300", "1,000", "3,000", "10,000"]))
 fig.show()
 
 # COMMAND ----------
@@ -535,9 +706,10 @@ fig.show()
 # MAGIC %md
 # MAGIC ## 7. When the reachable passes come
 # MAGIC
-# MAGIC Traffic Volumes has a traffic estimate for each of the 168 hours of an average week, so
-# MAGIC reachable passes have one too. Each square is one hour, Monday at the top, on one colour
-# MAGIC scale for all three sites.
+# MAGIC Traffic Volumes estimates the traffic for each of the 168 hours of an average week, so the
+# MAGIC notebook can split reachable passes by hour too. Figure 6 shows an average weekday. A site
+# MAGIC with a strong morning peak needs staff and stock at different times from one with an evening
+# MAGIC peak.
 
 # COMMAND ----------
 
@@ -546,161 +718,34 @@ front["profile"] = [np.asarray(p, dtype=float) / max(a, 1) if p is not None
                     else np.full(168, 1 / 24) for p, a in zip(front.aadt_by_day_hour, front.aadt)]
 week = {name: np.sum([r.reachable * r.profile for _, r in front[front.site == name].iterrows()],
                      axis=0) for name in NAMES}
-zmax = max(w.max() for w in week.values())
-fig = make_subplots(rows=1, cols=len(NAMES), subplot_titles=NAMES, horizontal_spacing=0.04)
-for i, name in enumerate(NAMES, start=1):
-    fig.add_trace(go.Heatmap(
-        z=week[name].reshape(7, 24), x=list(range(24)), y=DAYS, zmin=0, zmax=zmax,
-        colorscale="Blues", xgap=2, ygap=2, showscale=(i == len(NAMES)),
-        colorbar=dict(title="per hour", thickness=12),
-        hovertemplate=f"{name}<br>%{{y}} %{{x}}:00<br>%{{z:,.1f}} reachable passes<extra></extra>"),
-        row=1, col=i)
-fig.update_yaxes(autorange="reversed")
-fig.update_xaxes(tickvals=[0, 6, 12, 18, 23], ticktext=["00", "06", "12", "18", "23"])
-fig.update_layout(**LAYOUT, height=340,
-                  title="Reachable passes in each hour of an average week")
-fig.show()
+weekday = {n: w.reshape(7, 24)[:5].mean(axis=0) for n, w in week.items()}
+weekend = {n: w.reshape(7, 24)[5:].mean(axis=0) for n, w in week.items()}
+star = max(weekday, key=lambda n: weekday[n].max())
+peak = int(np.argmax(weekday[star]))
 
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC The same numbers as a 24-hour clock: an average weekday and an average weekend day.
-# MAGIC A forecourt with a morning peak needs staff at different hours from one with an
-# MAGIC evening peak.
-
-# COMMAND ----------
-
-fig = make_subplots(rows=1, cols=2, specs=[[{"type": "polar"}] * 2],
-                    subplot_titles=["Weekday", "Weekend"])
-theta = [f"{h:02d}:00" for h in range(24)] + ["00:00"]
+fig = go.Figure()
 for name in NAMES:
-    days = week[name].reshape(7, 24)
-    for col, block in ((1, days[:5]), (2, days[5:])):
-        r = block.mean(axis=0)
-        fig.add_trace(go.Scatterpolar(
-            r=np.r_[r, r[0]], theta=theta, name=name, legendgroup=name, showlegend=(col == 1),
-            mode="lines", line=dict(color=COLOR[name], width=2.5), fill="toself",
-            fillcolor=rgba(COLOR[name], 0.13),
-            hovertemplate=f"{name}<br>%{{theta}}: %{{r:,.1f}} per hour<extra></extra>"),
-            row=1, col=col)
-polar = dict(angularaxis=dict(direction="clockwise", rotation=90, tickvals=theta[0:24:3],
-                              gridcolor="#eeeeee"),
-             radialaxis=dict(range=[0, zmax], gridcolor="#eeeeee", tickfont=dict(size=10)))
-fig.update_annotations(yshift=28)  # lift the panel titles clear of the 00:00 label
-fig.update_layout(**{**LAYOUT, "margin": dict(l=40, r=40, t=110, b=40)}, height=500,
-                  polar=polar, polar2=polar,
-                  legend=dict(orientation="h", y=-0.08, x=0.5, xanchor="center"),
-                  title="Reachable passes per hour, around the clock")
-fig.show()
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ### Can drivers slow down to turn in?
-# MAGIC
-# MAGIC Turning in is easier when traffic is not fast. Traffic Stats measures the spread of
-# MAGIC speeds on each road for every hour. The band is the middle 80% of vehicles on the kerb
-# MAGIC side of each site, the line is the median, in local time over the dates of the widgets.
-
-# COMMAND ----------
-
-kerb_ids = front[front.side == KERB].set_index("dseg_id").site
-speeds = collect(f"""
-    SELECT h.dseg_id,
-           hour(from_utc_timestamp(timestampadd(HOUR, h.hour_utc, timestamp(h.observation_date)),
-                                   s.time_zone)) AS hour,
-           element_at(h.speed_percentiles_kph, 2)  AS p10,
-           element_at(h.speed_percentiles_kph, 10) AS p50,
-           element_at(h.speed_percentiles_kph, 18) AS p90
-    FROM {stats}.hourly_stats h JOIN {stats}.segments s USING (dseg_id)
-    WHERE s.region = '{region}' AND h.speed_percentiles_kph IS NOT NULL
-      AND h.dseg_id IN ({", ".join(f"'{d}'" for d in kerb_ids.index) or "NULL"})
-      AND h.observation_date BETWEEN DATE '{first_date}' AND DATE '{last_date}'
-    """)
-if speeds.empty:
-    print("Traffic Stats has no speeds for the kerb side of these sites on these dates.")
-else:
-    speeds["site"] = speeds.dseg_id.astype(str).map(kerb_ids.rename(index=str))
-    by_hour = speeds.groupby(["site", "hour"])[["p10", "p50", "p90"]].median().reset_index()
-    fig = make_subplots(rows=1, cols=len(NAMES), subplot_titles=NAMES, shared_yaxes=True,
-                        horizontal_spacing=0.04)
-    for i, name in enumerate(NAMES, start=1):
-        h = by_hour[by_hour.site == name]
-        if h.empty:
-            fig.add_annotation(text="no speeds measured", showarrow=False, row=1, col=i,
-                               x=11.5, y=50, font=dict(color="#666666"))
-            continue
-        fig.add_trace(go.Scatter(x=np.r_[h.hour, h.hour[::-1]], y=np.r_[h.p90, h.p10[::-1]],
-                                 fill="toself", fillcolor=rgba(COLOR[name], 0.2), line=dict(width=0),
-                                 hoverinfo="skip", showlegend=False), row=1, col=i)
-        fig.add_trace(go.Scatter(x=h.hour, y=h.p50, mode="lines", line=dict(color=COLOR[name],
-                                 width=2.5), showlegend=False, customdata=h[["p10", "p90"]],
-                                 hovertemplate="%{x}:00<br>median %{y:.0f} km/h<br>"
-                                               "80% between %{customdata[0]:.0f} and "
-                                               "%{customdata[1]:.0f} km/h<extra></extra>"),
-                      row=1, col=i)
-    fig.update_xaxes(tickvals=[0, 6, 12, 18, 23], title_text="Hour of day")
-    fig.update_yaxes(title_text="Speed (km/h)", row=1, col=1, rangemode="tozero")
-    fig.update_layout(**LAYOUT, height=360,
-                      title="Speed of the traffic on the kerb side, by hour of day")
-    fig.show()
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ### The sites up close
-# MAGIC
-# MAGIC Each passing direction, drawn with its direction of travel. A solid line can pull in
-# MAGIC from the kerb, a dashed line has to turn across traffic, and a grey line passes by out
-# MAGIC of reach.
-
-# COMMAND ----------
-
-VIEW_M = 180
-fig = make_subplots(rows=1, cols=len(NAMES), subplot_titles=NAMES, horizontal_spacing=0.03)
-for i, s in enumerate(sites, start=1):
-    box = shapely.box(*(s["xy"] - VIEW_M), *(s["xy"] + VIEW_M))
-    local = directions[shapely.intersects(directions.line.to_numpy(), box)]
-    for line in shapely.intersection(local.line.to_numpy(), box):
-        for part in shapely.get_parts(line):
-            xy = np.asarray(part.coords) - s["xy"]
-            fig.add_trace(go.Scatter(x=xy[:, 0], y=xy[:, 1], mode="lines", hoverinfo="skip",
-                                     line=dict(color="#dddddd", width=4), showlegend=False),
-                          row=1, col=i)
-    for _, r in front[front.site == s["site"]].iterrows():
-        part = shapely.intersection(r.line, box)
-        if part.is_empty:
-            continue
-        part = max(shapely.get_parts(part), key=lambda g: g.length)
-        if r.two_way:
-            # The two directions of a two-way road share one line; draw each on its own side.
-            part = shapely.offset_curve(part, 5 if DRIVE_ON_LEFT else -5)
-        xy = np.asarray(part.coords) - s["xy"]
-        reachable = r.side_weight > 0
-        style = dict(color=s["color"] if reachable else GREY, width=6,
-                     dash="solid" if r.side_weight == 1 else "dash")
-        fig.add_trace(go.Scatter(
-            x=xy[:, 0], y=xy[:, 1], mode="lines", line=style, showlegend=False,
-            hovertemplate=f"{html.escape(str(r.street_name))}<br>{r.side}<br>"
-                          f"{r.vehicles:,.0f} vehicles a day<br>"
-                          f"{r.reachable:,.0f} reachable passes<extra></extra>"),
-            row=1, col=i)
-        a, b = xy[len(xy) // 2 - 1], xy[len(xy) // 2]
-        axis = "" if i == 1 else str(i)
-        fig.add_annotation(x=b[0], y=b[1], ax=a[0], ay=a[1], xref=f"x{axis}", yref=f"y{axis}",
-                           axref=f"x{axis}", ayref=f"y{axis}", showarrow=True, arrowhead=3,
-                           arrowsize=1.6, arrowwidth=2,
-                           arrowcolor=s["color"] if reachable else GREY, text="")
-    fig.add_trace(go.Scatter(x=[0], y=[0], mode="markers", showlegend=False,
-                             marker=dict(symbol="star", size=20, color=s["color"],
-                                         line=dict(color="#ffffff", width=2)),
-                             hovertemplate=f"{s['site']}<extra></extra>"), row=1, col=i)
-    axis = "" if i == 1 else str(i)
-    fig.update_xaxes(range=[-VIEW_M, VIEW_M], visible=False, row=1, col=i)
-    fig.update_yaxes(range=[-VIEW_M, VIEW_M], visible=False, scaleanchor=f"x{axis}",
-                     row=1, col=i)
-fig.update_layout(**LAYOUT, height=420, plot_bgcolor="#fafafa",
-                  title=f"The roads passing each site, {2 * VIEW_M} m across")
+    y = weekday[name]
+    fig.add_trace(go.Scatter(
+        x=list(range(24)), y=y, mode="lines", line=dict(color=COLOR[name], width=3),
+        hovertemplate=f"{name}<br>%{{x}}:00 · %{{y:,.0f}} reachable passes<extra></extra>"))
+    fig.add_annotation(x=23.3, y=y[23], xanchor="left", showarrow=False,
+                       text=f"<b>{name.split(' · ')[0]}</b>", font=dict(color=COLOR[name]))
+fig.add_trace(go.Scatter(x=[peak], y=[weekday[star][peak]], mode="markers",
+                         marker=dict(size=11, color=COLOR[star], line=dict(color="#fff", width=2)),
+                         hoverinfo="skip"))
+fig.add_annotation(x=peak, y=weekday[star][peak], ax=0, ay=-34, arrowhead=0,
+                   text=f"{weekday[star][peak]:,.0f} an hour at {peak:02d}:00")
+ratio = sum(weekend[n].sum() for n in NAMES) / sum(weekday[n].sum() for n in NAMES)
+fig.update_layout(**{**LAYOUT, "margin": dict(l=50, r=80, t=100, b=50)}, height=420,
+                  title=figure_title(
+                      6, f"{label(star)} peaks at {peak:02d}:00 on weekdays",
+                      "Reachable passes per hour on an average weekday. A weekend day brings "
+                      f"{ratio:.0%} of a weekday's reachable passes."),
+                  xaxis=dict(title="Hour of day, local time", tickvals=[0, 6, 9, 12, 15, 18, 21],
+                             ticktext=["00:00", "06:00", "09:00", "12:00", "15:00", "18:00",
+                                       "21:00"], range=[-0.5, 25.5]),
+                  yaxis=dict(title="Reachable passes per hour", rangemode="tozero"))
 fig.show()
 
 # COMMAND ----------
@@ -708,11 +753,13 @@ fig.show()
 # MAGIC %md
 # MAGIC ## 8. How sure is the ranking?
 # MAGIC
-# MAGIC The model has four weights that nobody fitted: the direction split, the across-traffic
-# MAGIC weight and the two turn-in parameters. A Monte Carlo run draws 10,000 plausible sets of
-# MAGIC them and recomputes every site each time. The spread of each violin is how much the
-# MAGIC number depends on the weights. The probability of ranking first is how much the
-# MAGIC **order** does, which is the question a site analyst actually has.
+# MAGIC The model uses four weights that nobody has fitted: the direction split, the weight for
+# MAGIC turning across traffic and the two turn-in parameters. The notebook draws 10,000 plausible sets
+# MAGIC of these weights and works out every site again with each set.
+# MAGIC
+# MAGIC Figure 7 shows each site's result with the default weights, and the range it falls in for 80%
+# MAGIC of the draws. The label says how often each site comes out first. That is the number a site
+# MAGIC analyst cares about: how often the order holds, whatever the exact weights.
 
 # COMMAND ----------
 
@@ -720,7 +767,7 @@ DRAWS = 10_000
 rng = np.random.default_rng(7)
 split = rng.uniform(0.4, 0.6, DRAWS)          # two-way direction split
 across = rng.uniform(0.1, 0.5, DRAWS)         # across-traffic weight
-base = rng.uniform(0.03, 0.07, DRAWS)         # turn-in rate on a motorway
+base = rng.uniform(0.03, 0.07, DRAWS)         # turn-in rate on a freeway
 slope = rng.uniform(0.0, 0.10, DRAWS)         # extra turn-in rate on a local road
 
 draws = {}
@@ -734,19 +781,27 @@ for name in NAMES:
 matrix = np.vstack([draws[n] for n in NAMES])
 first = pd.Series(np.bincount(matrix.argmax(axis=0), minlength=len(NAMES)) / DRAWS, index=NAMES)
 
+leader = first.idxmax()
 fig = go.Figure()
 for name in NAMES:
-    fig.add_trace(go.Violin(
-        y=[name] * DRAWS, x=draws[name], orientation="h", name=name, line_color=COLOR[name],
-        fillcolor=rgba(COLOR[name], 0.33), meanline_visible=True, points=False, spanmode="hard",
-        hoverinfo="skip"))
-    fig.add_annotation(x=draws[name].max(), y=name, xanchor="left", showarrow=False,
-                       text=f"  ranks first in <b>{first[name]:.0%}</b> of draws",
-                       font=dict(size=12, color="#191919"))
-fig.update_layout(**{**LAYOUT, "margin": dict(l=40, r=220, t=70, b=50)}, height=380,
-                  showlegend=False,
-                  title="Reachable passes per day over 10,000 draws of the model weights",
-                  xaxis=dict(title="Reachable passes per day", gridcolor="#eeeeee"),
+    lo, hi = np.percentile(draws[name], [10, 90])
+    v = summary.reachable[name]
+    fig.add_trace(go.Scatter(x=[lo, hi], y=[name, name], mode="lines", hoverinfo="skip",
+                             line=dict(color=rgba(COLOR[name], 0.45), width=12)))
+    fig.add_trace(go.Scatter(
+        x=[v], y=[name], mode="markers",
+        marker=dict(size=14, color=COLOR[name], line=dict(color="#ffffff", width=2)),
+        hovertemplate=f"{name}<br>{v:,.0f} with the default weights<br>"
+                      f"{lo:,.0f} to {hi:,.0f} in 80% of draws<extra></extra>"))
+    fig.add_annotation(x=hi, y=name, xanchor="left", showarrow=False, font=dict(size=13),
+                       text=f"   first in <b>{first[name]:.0%}</b> of draws")
+fig.update_layout(**{**LAYOUT, "margin": dict(l=40, r=200, t=100, b=50)}, height=360,
+                  title=figure_title(
+                      7, f"{label(leader)} comes out first in {first[leader]:.0%} of 10,000 model "
+                         "variations",
+                      "Dot: reachable passes per day with the default weights. Bar: the range "
+                      "that covers 80% of the draws."),
+                  xaxis=dict(title="Reachable passes per day", rangemode="tozero"),
                   yaxis=dict(autorange="reversed"))
 fig.show()
 
@@ -760,17 +815,17 @@ display(summary.assign(
 # MAGIC %md
 # MAGIC ## Where to take it next
 # MAGIC
-# MAGIC - **Rank your own candidates.** Put them in the `sites` widget as
+# MAGIC - **Rank your own candidates.** Enter them in the `sites` widget as
 # MAGIC   `name,lat,lon; name,lat,lon` and run the notebook again.
-# MAGIC - **Change the model.** The side weights and turn-in rates are the constants at the top
-# MAGIC   of section 2. With your own station sales you could fit them instead of guessing.
-# MAGIC - **Use the hours.** Weight each hour of the week by the hours your customers refuel,
-# MAGIC   so a site whose traffic comes at the right time ranks higher.
-# MAGIC - **Add the next features.** Competitors that drivers pass first, how slow the traffic
-# MAGIC   is, the share of trucks and the trend over the years all come from the same data.
-# MAGIC - **Try another city.** Set `region` to `austin` or `losangeles`, where drivers keep to
-# MAGIC   the right and the kerb side flips.
+# MAGIC - **Tune the model.** The side weights and turn-in rates are constants at the top of section 2.
+# MAGIC   With your own station sales, you can fit them instead of choosing them.
+# MAGIC - **Weight the hours.** Give more weight to the hours when your customers refuel, so a site
+# MAGIC   whose traffic comes at the right time moves up the ranking.
+# MAGIC - **Add more signals.** Competitors that drivers pass first, congestion, the share of trucks
+# MAGIC   and the trend over the years all come from the same TomTom data.
+# MAGIC - **Try another city.** Set `region` to `austin` or `losangeles`. Drivers keep right there, so
+# MAGIC   the near side switches over.
 # MAGIC
-# MAGIC Want this on whole countries, with more history, or as a ready ranking for your
-# MAGIC candidate list? Talk with our tech experts at
-# MAGIC [tomtom.com/talk-with-an-expert](https://www.tomtom.com/talk-with-an-expert).
+# MAGIC Want this for whole countries, with more history, or as a ready ranking of your own candidate
+# MAGIC list? Talk with our experts at
+# MAGIC [TomTom.com/talk-with-an-expert](https://www.tomtom.com/talk-with-an-expert).
