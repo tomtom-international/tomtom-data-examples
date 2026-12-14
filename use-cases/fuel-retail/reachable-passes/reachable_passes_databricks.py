@@ -33,7 +33,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install h3==4.5.0 shapely==2.1.2 pydeck==0.9.1 plotly==5.24.1
+# MAGIC %pip install h3==4.5.0 shapely==2.1.2 plotly==5.24.1
 
 # COMMAND ----------
 
@@ -43,7 +43,6 @@ import h3
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-import pydeck as pdk
 import shapely
 from plotly.subplots import make_subplots
 from pyspark.sql.types import DecimalType
@@ -63,24 +62,40 @@ GRAY = "#9e9e9e"
 FONT = dict(family="Inter, Helvetica, Arial, sans-serif", size=13, color="#191919")
 MUTED = "#666666"
 # Storytelling with data: a white page, no gridlines, gray for context, color for the story.
-LAYOUT = dict(template="simple_white", font=FONT, margin=dict(l=40, r=30, t=100, b=40),
+LAYOUT = dict(template="simple_white", font=FONT, margin=dict(l=40, r=30, t=30, b=150),
               hoverlabel=dict(font_family=FONT["family"]), showlegend=False)
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
 def rgb(hex_color, alpha=255):
-    """A hex color as [r, g, b, alpha], the form pydeck takes."""
+    """A hex color as [r, g, b, alpha]."""
     return [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)] + [alpha]
 
 
 def figure_title(number, headline, subtitle=""):
-    """A headline that states what the figure shows, written from this run's numbers, and a
-    gray subtitle that says how to read it."""
+    """The caption under a figure: a headline that states what it shows, written from this
+    run's numbers, and a gray line that says how to read it. Figures are captioned below,
+    tables above."""
     title = f"<b>Figure {number}.</b> {headline}"
     if subtitle:
         title += f"<br><span style='font-size:13px;color:{MUTED}'>{subtitle}</span>"
-    return dict(text=title, x=0.01, xanchor="left", yref="container", y=1, yanchor="top",
-                pad=dict(t=14))
+    return dict(text=title, x=0.01, xanchor="left", yref="container", yanchor="top")
+
+
+def show(fig):
+    """Show a figure with its caption in the bottom margin, under the x-axis title if there is
+    one. Plotly drops caption lines that run below the figure, so the caption hangs from the
+    top of the margin instead."""
+    below_axis = 62 if fig.layout.xaxis.title.text and fig.layout.xaxis.visible is not False else 14
+    fig.update_layout(title_y=1 - (fig.layout.height - fig.layout.margin.b + below_axis)
+                      / fig.layout.height)
+    fig.show()
+
+
+def table_caption(number, text):
+    """The caption above a table."""
+    displayHTML(f'<div style="font-family:{FONT["family"]};font-size:16px;color:#191919;'
+                f'margin:6px 2px;"><b>Table {number}.</b> {html.escape(text)}</div>')
 
 
 def label(site):
@@ -329,7 +344,7 @@ def frontage(site_xy, roads=directions):
 # MAGIC - **Site C, two-way road.** A main road with both directions on one roadway.
 # MAGIC
 # MAGIC Each site sits 20 m from the road, on the near side, where a station's lot would be. Freeways,
-# MAGIC ramps and roundabouts are left out, and the sites are at least 1 km apart. The table lists the
+# MAGIC ramps and roundabouts are left out, and the sites are at least 1 km apart. Table 1 lists the
 # MAGIC road directions that pass each site and what each one adds.
 
 # COMMAND ----------
@@ -391,8 +406,15 @@ summary = (front.groupby("site", sort=False)
            .reindex(NAMES))
 summary["share"] = summary.reachable / summary.passing
 summary["street"] = [s["street"] for s in sites]
+table_caption(1, "The road directions passing each site, and the reachable passes each one adds")
 display(front[["site", "street_name", "side", "two_way", "frc", "aadt", "vehicles",
-               "side_weight", "turn_rate", "reachable", "distance_m"]].round(3))
+               "side_weight", "turn_rate", "reachable", "distance_m"]]
+        .rename(columns={"site": "Site", "street_name": "Road", "side": "Side of the road",
+                         "two_way": "Two-way road", "frc": "Road class (frc)",
+                         "aadt": "Vehicles a day on the road", "vehicles": "Vehicles a day in this direction",
+                         "side_weight": "Side weight", "turn_rate": "Turn-in rate",
+                         "reachable": "Reachable passes a day", "distance_m": "Distance to site (m)"})
+        .round(3))
 
 # COMMAND ----------
 
@@ -418,10 +440,12 @@ best, busiest = summary.reachable.idxmax(), summary.passing.idxmax()
 headline = (f"{label(best)} gets the most reachable passes: {summary.reachable[best]:,.0f} a day"
             if best == busiest else
             f"{label(busiest)} has the most traffic, but {label(best)} gets the most reachable passes")
-displayHTML(f"""<div style="font-family:{FONT['family']};font-size:17px;color:#191919;
-                margin:4px 4px 12px;"><b>Figure 1.</b> {html.escape(headline)}</div>
-<div style="display:flex;gap:16px;flex-wrap:wrap;font-family:{FONT['family']};
-                padding:4px;">{tiles}</div>""")
+displayHTML(f"""<div style="display:flex;gap:16px;flex-wrap:wrap;font-family:{FONT['family']};
+                padding:4px;">{tiles}</div>
+<div style="font-family:{FONT['family']};font-size:16px;color:#191919;margin:12px 4px 4px;">
+  <b>Figure 1.</b> {html.escape(headline)}<br>
+  <span style="font-size:13px;color:{MUTED}">Reachable passes per day for each site, and the
+  share of its passing traffic they make up.</span></div>""")
 
 
 # COMMAND ----------
@@ -487,13 +511,13 @@ for i, name in enumerate(NAMES, start=1):
 top, low = max(share, key=share.get), min(share, key=share.get)
 key = " · ".join([swatch("#257de0", "turn in (site color)")]
                  + [swatch(c, g) for g, c in GROUPS[1:]])
-fig.update_layout(**{**LAYOUT, "margin": dict(l=20, r=20, t=150, b=20)}, height=470,
+fig.update_layout(**{**LAYOUT, "margin": dict(l=20, r=20, t=80, b=150)}, height=480,
                   title=figure_title(
                       2, f"{top.split(' · ')[0]} turns {share[top]:.1f} of every 100 passing "
                          f"vehicles into reachable passes, {low.split(' · ')[0]} only "
                          f"{share[low]:.1f}",
                       f"Each square is one of every 100 vehicles that pass the site.<br>{key}"))
-fig.show()
+show(fig)
 
 # COMMAND ----------
 
@@ -548,14 +572,14 @@ for i, s in enumerate(sites, start=1):
     fig.update_xaxes(range=[-VIEW_M, VIEW_M], visible=False, row=1, col=i)
     fig.update_yaxes(range=[-VIEW_M, VIEW_M], visible=False, scaleanchor=f"x{axis}",
                      row=1, col=i)
-fig.update_layout(**{**LAYOUT, "margin": dict(l=20, r=20, t=130, b=20)}, height=480,
+fig.update_layout(**{**LAYOUT, "margin": dict(l=20, r=20, t=60, b=120)}, height=480,
                   plot_bgcolor="#fafafa",
                   title=figure_title(
                       3, "The road layout decides who can turn in",
                       f"The roads passing each site, {2 * VIEW_M} m across. ★ the site · solid: "
                       "can pull straight in · dashed: has to turn across traffic · gray: needs a "
                       "U-turn"))
-fig.show()
+show(fig)
 
 # COMMAND ----------
 
@@ -566,11 +590,11 @@ fig.show()
 # MAGIC for a station beside every road direction in the study area: the drivers on that direction,
 # MAGIC plus, on a two-way road, the drivers going the other way who could turn across.
 # MAGIC
-# MAGIC Figure 4 maps the result, and shows how much one city's road data can tell you at a glance. The
-# MAGIC study area is cut into hexagons of about 0.1 km². Each hexagon rises with the best spot inside
-# MAGIC it, so tall, bright hexagons are where a station would see the most reachable passes. The three
-# MAGIC colored columns are the candidate sites. Drag to tilt and rotate, scroll to zoom and hover for
-# MAGIC the numbers.
+# MAGIC Figure 4 maps the result. The study area is cut into hexagons of about 0.1 km², and each
+# MAGIC hexagon takes the color of the best spot for a station inside it. To keep the map readable,
+# MAGIC only the top fifth of hexagons are colored: the darker the purple, the more reachable passes.
+# MAGIC The gray lines are the main roads and the stars are the three candidate sites. Hover over a
+# MAGIC hexagon to see its number.
 
 # COMMAND ----------
 
@@ -579,75 +603,82 @@ directions["roadside_potential"] = np.where(
     directions.two_way,
     directions.aadt * TWO_WAY_SHARE * turn * (1 + ACROSS_WEIGHT),
     directions.aadt * turn)
-hexes = (directions.groupby("h3_r9").roadside_potential.max().rename("potential").reset_index())
-# The hexagon layer needs H3 cells as text.
-hexes["hex"] = [c if not c.isdigit() else h3.int_to_str(int(c)) for c in hexes.h3_r9]
-top = hexes.potential.quantile(0.99)
-hexes["t"] = (hexes.potential / top).clip(0, 1)
-hexes["fill"] = [[int(30 + 60 * t), int(80 + 120 * t), int(140 + 115 * t), int(60 + 170 * t)]
-                 for t in hexes.t]
-hexes["label"] = [f"best spot: {p:,.0f} reachable passes a day" for p in hexes.potential]
 
-# The Orbis roads are the base map, so the map needs no tile service.
+# The best spot in each H3 hexagon. The map colors only the top fifth, so the story stays clear.
+hexes = directions.groupby("h3_r9").roadside_potential.max().rename("potential").reset_index()
+hexes["hex"] = [c if not c.isdigit() else h3.int_to_str(int(c)) for c in hexes.h3_r9]
+hexes = hexes[hexes.potential >= hexes.potential.quantile(0.8)].copy()
+BANDS = ["#dcd3f0", "#b3a2e0", "#8a72d0", "#5f45b4", "#3b2384"]  # one hue, light to dark
+edges = np.quantile(hexes.potential, np.linspace(0, 1, len(BANDS) + 1))
+hexes["band"] = np.clip(np.searchsorted(edges, hexes.potential, side="right") - 1, 0, len(BANDS) - 1)
+
+# Main roads from Orbis Maps, drawn thin and gray as context.
 west, south = to_lonlat([-radius_km * 1000, -radius_km * 1000])[0]
 east, north = to_lonlat([radius_km * 1000, radius_km * 1000])[0]
 roads = collect(f"""
-    SELECT class AS road_class, geometry FROM {maps}.segment
+    SELECT geometry FROM {maps}.segment
     WHERE region = '{region}' AND subtype = 'road'
-      AND class IN ('motorway', 'trunk', 'primary', 'secondary', 'tertiary')
+      AND class IN ('motorway', 'trunk', 'primary', 'secondary')
       AND bbox.xmax >= {west} AND bbox.xmin <= {east}
       AND bbox.ymax >= {south} AND bbox.ymin <= {north}
     """)
 if roads.empty:
-    print(f"Orbis Maps has no roads for region '{region}', so the maps are drawn without them.")
-road_lines = shapely.simplify(shapely.from_wkb(roads.geometry.map(bytes).to_numpy()), 0.00003)
-road_paths = pd.DataFrame({
-    "path": [np.asarray(l.coords)[:, :2].round(6).tolist() for l in road_lines
-             if l.geom_type == "LineString"],
-    "width": [3.0 if c in ("motorway", "trunk", "primary") else 1.5
-              for c, l in zip(roads.road_class, road_lines) if l.geom_type == "LineString"]})
+    print(f"Orbis Maps has no roads for region '{region}', so the map is drawn without them.")
 
 
+def with_gaps(parts):
+    """Many lines or rings as one x, y pair with None between them: one trace, fast to draw."""
+    xs, ys = [], []
+    for xy in parts:
+        xs += list(xy[:, 0]) + [None]
+        ys += list(xy[:, 1]) + [None]
+    return xs, ys
 
-columns = pd.DataFrame([{
-    "site": s["site"], "short": s["site"].split(" · ")[0], "position": [s["lon"], s["lat"]], "reachable": summary.reachable[s["site"]],
-    "fill": rgb(s["color"]), "label": f"{s['site']}: {summary.reachable[s['site']]:,.0f} a day"}
-    for s in sites])
-# The tallest site column rises to a third of the study radius; hexagons stay below it.
-height = radius_km * 1000 / 3 / columns.reachable.max()
-hexes["elevation"] = hexes.potential.clip(upper=top)
 
-# Plain records, which pydeck serializes under every pandas version.
-deck = pdk.Deck(
-    layers=[
-        pdk.Layer("PathLayer", road_paths.to_dict("records"), get_path="path", get_width="width",
-                  width_units="pixels", get_color=[150, 160, 175, 90]),
-        pdk.Layer("H3HexagonLayer", hexes.drop(columns="h3_r9").to_dict("records"), get_hexagon="hex", get_fill_color="fill",
-                  extruded=True, get_elevation="elevation", elevation_scale=height * 0.5,
-                  coverage=0.85, pickable=True, opacity=0.9),
-        pdk.Layer("ColumnLayer", columns.to_dict("records"), get_position="position", get_elevation="reachable",
-                  elevation_scale=height, radius=90, get_fill_color="fill", pickable=True),
-        pdk.Layer("TextLayer", columns.assign(top=[[*p, h * height + 200] for p, h in
-                                                   zip(columns.position, columns.reachable)]).to_dict("records"),
-                  get_position="top", get_text="short", get_color=[255, 255, 255],
-                  get_size=15, get_alignment_baseline="'bottom'"),
-    ],
-    initial_view_state=pdk.ViewState(latitude=center_lat, longitude=center_lon,
-                                     zoom=11.2, pitch=55, bearing=-20),
-    map_provider=None,
-    map_style=None,
-    tooltip={"text": "{label}"},
-)
-page = deck.to_html(as_string=True, notebook_display=False)
-page = page.replace("<head>", "<head><style>html,body{margin:0;background:#0d1117;}</style>", 1)
-legend = (f'<div style="position:absolute;top:12px;left:16px;z-index:10;color:#e6edf3;'
-          f'font-family:{FONT["family"]};pointer-events:none;">'
-          f'<div style="font-size:17px;"><b>Figure 4.</b> Where the reachable passes are in the study area</div>'
-          f'<div style="font-size:12px;color:#9da7b3;margin-top:4px;">Hexagon height and brightness: '
-          f'the best spot for a station in each 0.1 km² hexagon. Columns: the three candidate sites.'
-          f'</div></div>')
-page = page.replace("<body>", "<body>" + legend, 1)
-displayHTML(page)
+road_lines = shapely.simplify(project(shapely.to_wkt(shapely.from_wkb(
+    roads.geometry.map(bytes).to_numpy()))), 5) if len(roads) else []
+fig = go.Figure()
+rx, ry = with_gaps(np.asarray(part.coords) for line in road_lines
+                   for part in shapely.get_parts(line))
+fig.add_trace(go.Scatter(x=rx, y=ry, mode="lines", line=dict(color="#cfd3d8", width=1),
+                         hoverinfo="skip"))
+for band, color in enumerate(BANDS):
+    cells = hexes[hexes.band == band]
+    rings = (to_meters(*np.array(h3.cell_to_boundary(c))[:, ::-1].T) for c in cells.hex)
+    hx, hy = with_gaps(np.vstack([r, r[:1]]) for r in rings)
+    fig.add_trace(go.Scatter(x=hx, y=hy, mode="lines", fill="toself", fillcolor=color,
+                             line=dict(color="#ffffff", width=0.5), hoverinfo="skip"))
+centers = to_meters(*np.array([h3.cell_to_latlng(c) for c in hexes.hex])[:, ::-1].T)
+fig.add_trace(go.Scatter(x=centers[:, 0], y=centers[:, 1], mode="markers",
+                         marker=dict(size=8, opacity=0), customdata=hexes.potential,
+                         hovertemplate="best spot: %{customdata:,.0f} reachable passes a day"
+                                       "<extra></extra>"))
+for s in sites:
+    fig.add_trace(go.Scatter(
+        x=[s["xy"][0]], y=[s["xy"][1]], mode="markers",
+        marker=dict(symbol="star", size=22, color=s["color"], line=dict(color="#ffffff", width=2)),
+        hovertemplate=f"{s['site']}<br>{summary.reachable[s['site']]:,.0f} reachable passes a day"
+                      "<extra></extra>"))
+    fig.add_annotation(x=s["xy"][0], y=s["xy"][1], ax=30, ay=-30, arrowhead=0,
+                       arrowcolor=s["color"], font=dict(size=13),
+                       text=f"<b>{s['site'].split(' · ')[0]}</b>")
+
+# How concentrated is the opportunity? The share of all reachable passes on the top 10% of roads.
+pot = directions.roadside_potential.sort_values(ascending=False)
+top_share = pot.head(max(len(pot) // 10, 1)).sum() / pot.sum()
+key = " ".join(f"<span style='color:{c}'>■</span>" for c in BANDS)
+r = radius_km * 1000
+fig.update_xaxes(visible=False, range=[-r, r])
+fig.update_yaxes(visible=False, range=[-r, r], scaleanchor="x")
+fig.update_layout(**{**LAYOUT, "margin": dict(l=10, r=10, t=10, b=120)}, height=760,
+                  plot_bgcolor="#ffffff",
+                  title=figure_title(
+                      4, f"The best spots cluster along a few main roads: the top 10% of roads "
+                         f"hold {top_share:.0%} of the reachable passes in the study area",
+                      f"Hexagons of about 0.1 km², colored by the best spot for a station inside "
+                      f"them. Only the top fifth is colored, from {key} fewer to more reachable "
+                      f"passes. Gray lines: main roads. Stars: the three candidate sites."))
+show(fig)
 
 # COMMAND ----------
 
@@ -688,7 +719,7 @@ quiet = ranked.iloc[int(0.85 * (len(ranked) - 1))]
 fig.add_annotation(x=quiet.rank_pct, y=np.log10(quiet.roadside_potential), ax=-10, ay=-60,
                    arrowhead=0, arrowcolor=MUTED, font=dict(size=12, color=MUTED),
                    text="most stretches are quiet side streets")
-fig.update_layout(**LAYOUT, height=440,
+fig.update_layout(**LAYOUT, height=480,
                   title=figure_title(
                       5, f"{label(top_site)} beats {beats[top_site]:.0%} of the {len(ranked):,} stretches "
                          "of road in the study area",
@@ -699,7 +730,7 @@ fig.update_layout(**LAYOUT, height=440,
                   yaxis=dict(title="Reachable passes per day (log scale)", type="log",
                              tickvals=[10, 30, 100, 300, 1000, 3000, 10000],
                              ticktext=["10", "30", "100", "300", "1,000", "3,000", "10,000"]))
-fig.show()
+show(fig)
 
 # COMMAND ----------
 
@@ -737,7 +768,7 @@ fig.add_trace(go.Scatter(x=[peak], y=[weekday[star][peak]], mode="markers",
 fig.add_annotation(x=peak, y=weekday[star][peak], ax=0, ay=-34, arrowhead=0,
                    text=f"{weekday[star][peak]:,.0f} an hour at {peak:02d}:00")
 ratio = sum(weekend[n].sum() for n in NAMES) / sum(weekday[n].sum() for n in NAMES)
-fig.update_layout(**{**LAYOUT, "margin": dict(l=50, r=80, t=100, b=50)}, height=420,
+fig.update_layout(**{**LAYOUT, "margin": dict(l=50, r=80, t=30, b=170)}, height=470,
                   title=figure_title(
                       6, f"{label(star)} peaks at {peak:02d}:00 on weekdays",
                       "Reachable passes per hour on an average weekday. A weekend day brings "
@@ -746,7 +777,7 @@ fig.update_layout(**{**LAYOUT, "margin": dict(l=50, r=80, t=100, b=50)}, height=
                              ticktext=["00:00", "06:00", "09:00", "12:00", "15:00", "18:00",
                                        "21:00"], range=[-0.5, 25.5]),
                   yaxis=dict(title="Reachable passes per hour", rangemode="tozero"))
-fig.show()
+show(fig)
 
 # COMMAND ----------
 
@@ -759,7 +790,8 @@ fig.show()
 # MAGIC
 # MAGIC Figure 7 shows each site's result with the default weights, and the range it falls in for 80%
 # MAGIC of the draws. The label says how often each site comes out first. That is the number a site
-# MAGIC analyst cares about: how often the order holds, whatever the exact weights.
+# MAGIC analyst cares about: how often the order holds, whatever the exact weights. Table 2 gives
+# MAGIC the same numbers for each site.
 
 # COMMAND ----------
 
@@ -795,7 +827,7 @@ for name in NAMES:
                       f"{lo:,.0f} to {hi:,.0f} in 80% of draws<extra></extra>"))
     fig.add_annotation(x=hi, y=name, xanchor="left", showarrow=False, font=dict(size=13),
                        text=f"   first in <b>{first[name]:.0%}</b> of draws")
-fig.update_layout(**{**LAYOUT, "margin": dict(l=40, r=200, t=100, b=50)}, height=360,
+fig.update_layout(**{**LAYOUT, "margin": dict(l=40, r=200, t=30, b=160)}, height=400,
                   title=figure_title(
                       7, f"{label(leader)} comes out first in {first[leader]:.0%} of 10,000 model "
                          "variations",
@@ -803,12 +835,17 @@ fig.update_layout(**{**LAYOUT, "margin": dict(l=40, r=200, t=100, b=50)}, height
                       "that covers 80% of the draws."),
                   xaxis=dict(title="Reachable passes per day", rangemode="tozero"),
                   yaxis=dict(autorange="reversed"))
-fig.show()
+show(fig)
 
-display(summary.assign(
-    p10=[np.percentile(draws[n], 10) for n in NAMES],
-    p90=[np.percentile(draws[n], 90) for n in NAMES],
-    ranks_first=first.to_numpy()).round(3))
+table_caption(2, "Reachable passes per site with the default weights and over 10,000 draws")
+display(pd.DataFrame({
+    "Road": summary.street,
+    "Vehicles passing a day": summary.passing.round(0),
+    "Reachable passes a day": summary.reachable.round(0),
+    "Share that can turn in": (100 * summary.share).round(1).astype(str) + "%",
+    "Low end, 10th percentile": [round(np.percentile(draws[n], 10)) for n in NAMES],
+    "High end, 90th percentile": [round(np.percentile(draws[n], 90)) for n in NAMES],
+    "Comes out first": [f"{p:.0%}" for p in first]}, index=pd.Index(NAMES, name="Site")))
 
 # COMMAND ----------
 

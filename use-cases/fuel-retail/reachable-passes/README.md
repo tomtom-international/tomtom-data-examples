@@ -23,7 +23,7 @@ It tells the story in seven figures, each with a headline written from the numbe
 1. The three sites side by side: passing traffic, reachable passes and the share that can turn in.
 2. Out of every 100 vehicles that pass each site, how many turn in, and why the rest don't.
 3. A close-up of the roads passing each site, which shows why the road layout matters.
-4. A 3D map of the best spot for a station in every hexagon of the study area.
+4. A flat map of the study area: the hexagons with the most reachable passes, on top of the main roads.
 5. Every stretch of road in the study area ranked by reachable passes, with the three sites
    marked.
 6. Reachable passes per hour on an average weekday, with the peak called out.
