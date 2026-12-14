@@ -21,8 +21,22 @@
 # MAGIC London, and, on an animated map, which stations light up hour by hour.
 # MAGIC
 # MAGIC **What you need.** The same two free samples on Databricks Marketplace: TomTom Traffic Stats and
-# MAGIC TomTom Traffic Volumes. For TomTom Orbis map tiles, enter a free TomTom API key in the
-# MAGIC `tomtom_api_key` widget, or store it as the Databricks secret `tomtom/api_key`.
+# MAGIC TomTom Traffic Volumes.
+# MAGIC
+# MAGIC **TomTom maps with your own key.** The maps can show TomTom Orbis map tiles. You need a free
+# MAGIC TomTom API key:
+# MAGIC
+# MAGIC 1. Sign in at [developer.tomtom.com](https://developer.tomtom.com) and create a key with the
+# MAGIC    **Map Display API**.
+# MAGIC 2. Store it as a Databricks secret, so it never appears in the notebook. With the
+# MAGIC    [Databricks CLI](https://docs.databricks.com/dev-tools/cli/):
+# MAGIC    `databricks secrets create-scope tomtom`, then
+# MAGIC    `databricks secrets put-secret tomtom api_key` and paste the key when asked. Or type the key
+# MAGIC    into the `tomtom_api_key` widget at the top of the notebook.
+# MAGIC 3. Run the notebook. It downloads the tiles it needs with your key and embeds them as pictures,
+# MAGIC    so the key is not in the figure outputs and you can share a run safely.
+# MAGIC
+# MAGIC Without a key, the maps show OpenStreetMap data on CARTO's free tiles.
 
 # COMMAND ----------
 
@@ -437,9 +451,10 @@ fig = go.Figure(data=bulbs(frames[0][1]),
                 frames=[go.Frame(name=name, data=bulbs(v)) for name, v in frames])
 fig.update_layout(
     **{**LAYOUT, "margin": dict(l=10, r=10, t=70, b=130)}, height=760,
-    map=dict(style=basemap(dark=True), zoom=fit_zoom(lit_stations.lat, lit_stations.lon, 1260, 520),
-             center=dict(lat=(lit_stations.lat.min() + lit_stations.lat.max()) / 2,
-                         lon=(lit_stations.lon.min() + lit_stations.lon.max()) / 2)),
+    map=map_view((lit_stations.lat.min() + lit_stations.lat.max()) / 2,
+                 (lit_stations.lon.min() + lit_stations.lon.max()) / 2,
+                 fit_zoom(lit_stations.lat, lit_stations.lon, 1260, 520), dark=True,
+                 size_px=(1400, 640)),
     updatemenus=[dict(type="buttons", direction="left", x=0.01, y=1.02, xanchor="left",
                       yanchor="bottom", pad=dict(r=10), buttons=[
                           dict(label="▶ Play", method="animate",
@@ -459,6 +474,7 @@ fig.update_layout(
         f"weekday, then an average weekend day. Dot size: reachable passes in that hour.<br>"
         f"<span style='color:{BULB}'>●</span> lit: the three busiest stations of the hour."
         + steady))
+credit(fig)
 show(fig)
 
 # COMMAND ----------

@@ -9,7 +9,9 @@
 
 # COMMAND ----------
 
+import base64
 import html
+import urllib.request
 
 import h3
 import numpy as np
@@ -122,9 +124,8 @@ if not TOMTOM_KEY:  # or from a Databricks secret, so the key isn't typed into t
     except Exception:
         TOMTOM_KEY = ""
 if not TOMTOM_KEY:
-    print("No TomTom API key, so the maps use CARTO tiles. For TomTom Orbis tiles, enter a free "
-          "key from developer.tomtom.com in the tomtom_api_key widget, or store it as the "
-          "Databricks secret tomtom/api_key.")
+    print("No TomTom API key, so the maps use CARTO tiles. For TomTom Orbis tiles, see "
+          "'TomTom maps with your own key' at the top of the notebook.")
 
 CENTERS = {"london": (51.5074, -0.1278), "austin": (30.2672, -97.7431),
            "losangeles": (34.0522, -118.2437), "melbourne": (-37.8136, 144.9631)}
@@ -146,22 +147,63 @@ for schema in (stats, volumes):
             f"listings. Run SHOW CATALOGS if you are not sure what they were called."
         ) from None
 
-def basemap(dark=False):
-    """The map background. With a TomTom API key: TomTom Orbis raster tiles. Without one: the
-    free CARTO tiles of OpenStreetMap data. A key ends up in the figure outputs, so clear the
-    outputs before you share a notebook run with a key."""
+ATTRIBUTION = "© TomTom, © OpenStreetMap contributors"
+
+
+def tile_index(lat, lon, z):
+    """Web-map tile coordinates (fractional) of a point at zoom level z."""
+    n = 2 ** z
+    return ((lon + 180) / 360 * n,
+            (1 - np.log(np.tan(np.radians(lat)) + 1 / np.cos(np.radians(lat))) / np.pi) / 2 * n)
+
+
+def tile_corner(x, y, z):
+    """Longitude and latitude of the top-left corner of tile (x, y) at zoom level z."""
+    n = 2 ** z
+    return x / n * 360 - 180, float(np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * y / n)))))
+
+
+def tomtom_tiles(center_lat, center_lon, zoom, width_px, height_px, dark=False):
+    """Download the TomTom Orbis map tiles that cover a map view, and return them as Plotly map
+    layers: one image per tile, placed at its corners. The notebook fetches the tiles with your
+    key and embeds the pictures, so the key never appears in the figure outputs."""
+    z = min(int(np.ceil(zoom)), 22)
+    # Plotly maps count 512 px per tile at each zoom level, the size of the tiles fetched here.
+    half_x, half_y = width_px / 2 / 512 * 2 ** (z - zoom), height_px / 2 / 512 * 2 ** (z - zoom)
+    cx, cy = tile_index(center_lat, center_lon, z)
+    style = "street-dark" if dark else "street-light"
+    layers = []
+    for x in range(int(cx - half_x), int(cx + half_x) + 1):
+        for y in range(int(cy - half_y), int(cy + half_y) + 1):
+            request = urllib.request.Request(
+                f"https://api.tomtom.com/maps/orbis/display/raster/tile/{z}/{x}/{y}"
+                f"?apiVersion=2&style={style}&tileSize=512",
+                headers={"TomTom-Api-Key": TOMTOM_KEY})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                png = base64.b64encode(response.read()).decode()
+            (west, north), (east, south) = tile_corner(x, y, z), tile_corner(x + 1, y + 1, z)
+            layers.append(dict(sourcetype="image", source=f"data:image/png;base64,{png}",
+                               coordinates=[[west, north], [east, north], [east, south],
+                                            [west, south]], below="traces"))
+    return layers
+
+
+def map_view(center_lat, center_lon, zoom, dark=False, size_px=(600, 600)):
+    """A Plotly map view. With a TomTom API key, its background is TomTom Orbis tiles fetched
+    by the notebook. Without one, it uses the free CARTO tiles of OpenStreetMap data."""
+    view = dict(center=dict(lat=center_lat, lon=center_lon), zoom=zoom)
     if not TOMTOM_KEY:
-        return "carto-darkmatter" if dark else "carto-positron"
-    tiles = ("https://api.tomtom.com/maps/orbis/display/raster/tile/{z}/{x}/{y}?apiVersion=2"
-             f"&style={'street-dark' if dark else 'street-light'}&tileSize=256&key={TOMTOM_KEY}")
-    return {"version": 8,
-            "sources": {"tomtom": {"type": "raster", "tiles": [tiles], "tileSize": 256,
-                                   "attribution": "© TomTom, © OpenStreetMap contributors"}},
-            "layers": [{"id": "tomtom", "type": "raster", "source": "tomtom"}]}
+        return {**view, "style": "carto-darkmatter" if dark else "carto-positron"}
+    return {**view, "style": "white-bg",
+            "layers": tomtom_tiles(center_lat, center_lon, zoom, *size_px, dark=dark)}
 
 
-def map_view(center_lat, center_lon, zoom, dark=False):
-    return dict(style=basemap(dark), center=dict(lat=center_lat, lon=center_lon), zoom=zoom)
+def credit(fig, dark=False):
+    """The map credit line, bottom right, when the background is TomTom tiles."""
+    if TOMTOM_KEY:
+        fig.add_annotation(x=1, y=0, xref="paper", yref="paper", xanchor="right", yanchor="bottom",
+                           showarrow=False, text=ATTRIBUTION, bgcolor="rgba(255,255,255,0.8)",
+                           font=dict(size=10, color="#191919"))
 
 
 # COMMAND ----------

@@ -31,11 +31,26 @@
 # MAGIC | Which roads pass the station, in which direction? | TomTom Traffic Stats, which stores each driving direction of a road as its own segment |
 # MAGIC | How many vehicles pass, in each hour of the week? | TomTom Traffic Volumes |
 # MAGIC | Where do drivers turn in? | The station's access point from the TomTom Search API, checked with the TomTom Routing API. The results are written into the notebook, so you need no API key for them. |
-# MAGIC | What does the area look like? | TomTom Orbis map tiles, with a free TomTom API key in the `tomtom_api_key` widget or the Databricks secret `tomtom/api_key`. Without a key, the maps use OpenStreetMap data on CARTO's free tiles. |
+# MAGIC | What does the area look like? | TomTom Orbis map tiles, with your own free TomTom API key (see below). Without a key, OpenStreetMap data on CARTO's free tiles. |
 # MAGIC
 # MAGIC **What you need.** Two free samples on Databricks Marketplace: TomTom Traffic Stats and TomTom
 # MAGIC Traffic Volumes. The insurance use cases use the same samples. The stations are in London, so
 # MAGIC for another region, enter your own sites in the `sites` widget.
+# MAGIC
+# MAGIC **TomTom maps with your own key.** The maps can show TomTom Orbis map tiles. You need a free
+# MAGIC TomTom API key:
+# MAGIC
+# MAGIC 1. Sign in at [developer.tomtom.com](https://developer.tomtom.com) and create a key with the
+# MAGIC    **Map Display API**.
+# MAGIC 2. Store it as a Databricks secret, so it never appears in the notebook. With the
+# MAGIC    [Databricks CLI](https://docs.databricks.com/dev-tools/cli/):
+# MAGIC    `databricks secrets create-scope tomtom`, then
+# MAGIC    `databricks secrets put-secret tomtom api_key` and paste the key when asked. Or type the key
+# MAGIC    into the `tomtom_api_key` widget at the top of the notebook.
+# MAGIC 3. Run the notebook. It downloads the tiles it needs with your key and embeds them as pictures,
+# MAGIC    so the key is not in the figure outputs and you can share a run safely.
+# MAGIC
+# MAGIC Without a key, the maps show OpenStreetMap data on CARTO's free tiles.
 
 # COMMAND ----------
 
@@ -337,6 +352,7 @@ fig.update_layout(**{**LAYOUT, "margin": dict(l=10, r=10, t=60, b=110)}, height=
                       f"The roads passing each station, about {2 * VIEW_M} m across. Big dot: the "
                       "access point · colored line: can pull straight in · gray line: needs a U-turn "
                       "or a detour · small dot: where the traffic is heading."))
+credit(fig)
 show(fig)
 
 # COMMAND ----------
