@@ -271,6 +271,14 @@ def project(wkt):
 directions["line"] = project(directions.geometry_wkt.to_numpy())
 traffic["line"] = project(traffic.geometry_wkt.to_numpy())
 
+# A road is two-way when another direction runs the same line backwards. This is settled before
+# the traffic counts are joined: a reverse direction with no count still makes the road two-way.
+ends = np.array([[l.coords[0], l.coords[-1]] for l in directions.line]).round(0)
+keys = [tuple(e.ravel()) for e in ends]
+reverse = {tuple(np.r_[e[1], e[0]]) for e in ends}
+shared = directions.new_segment_id.map(directions.new_segment_id.value_counts()) > 1
+directions["two_way"] = np.array([k in reverse for k in keys]) | shared.to_numpy()
+
 # Traffic Volumes counts each driving direction on its own, under the same ID as the Traffic Stats
 # direction, so each direction takes its own count by ID. Matching by location instead could give
 # a direction the count of the opposite direction, which runs along the same line.
@@ -278,13 +286,6 @@ directions["segment_id"] = directions.dseg_id.astype(str)
 directions = directions.merge(
     traffic[["segment_id", "aadt", "aadt_by_day_hour"]].astype({"segment_id": str}), on="segment_id")
 directions = directions[directions.aadt > 0]
-
-# A road is two-way when another direction runs the same line backwards.
-ends = np.array([[l.coords[0], l.coords[-1]] for l in directions.line]).round(0)
-keys = [tuple(e.ravel()) for e in ends]
-reverse = {tuple(np.r_[e[1], e[0]]) for e in ends}
-shared = directions.new_segment_id.map(directions.new_segment_id.value_counts()) > 1
-directions["two_way"] = np.array([k in reverse for k in keys]) | shared.to_numpy()
 directions = directions.reset_index(drop=True)
 print(f"{len(directions):,} road directions with a traffic estimate within {radius_km:g} km "
       f"of the center of {CITY}, {directions.two_way.mean():.0%} of them on two-way roads.")
