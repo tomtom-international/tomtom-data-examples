@@ -281,14 +281,15 @@ directions["two_way"] = np.array([k in reverse for k in keys]) | shared.to_numpy
 
 # Traffic Volumes counts each driving direction on its own, under the same ID as the Traffic Stats
 # direction, so each direction takes its own count by ID. Matching by location instead could give
-# a direction the count of the opposite direction, which runs along the same line.
+# a direction the count of the opposite direction, which runs along the same line. Directions with
+# no count stay, so the frontage can still find a station's own road; `frontage` drops them after.
 directions["segment_id"] = directions.dseg_id.astype(str)
 directions = directions.merge(
-    traffic[["segment_id", "aadt", "aadt_by_day_hour"]].astype({"segment_id": str}), on="segment_id")
-directions = directions[directions.aadt > 0]
-directions = directions.reset_index(drop=True)
-print(f"{len(directions):,} road directions with a traffic estimate within {radius_km:g} km "
-      f"of the center of {CITY}, {directions.two_way.mean():.0%} of them on two-way roads.")
+    traffic[["segment_id", "aadt", "aadt_by_day_hour"]].astype({"segment_id": str}),
+    on="segment_id", how="left").reset_index(drop=True)
+counted = directions.aadt > 0
+print(f"{counted.sum():,} road directions with a traffic estimate within {radius_km:g} km "
+      f"of the center of {CITY}, {directions.two_way[counted].mean():.0%} of them on two-way roads.")
 
 # COMMAND ----------
 
@@ -364,6 +365,11 @@ def frontage(access_xy, lot_xy=None, turn_in_from=None, roads=directions):
     # nearest direction on each side.
     near = near.sort_values("distance_m").drop_duplicates("on_near_side")
     closest = near.distance_m.min()
+    # A direction with no traffic estimate is unknown, not zero, and no other road stands in for
+    # it. With no estimate on either side, the station is left out.
+    near = near[near.aadt > 0].copy()
+    if near.empty:
+        return near
 
     def side(row):
         if row.on_near_side:
@@ -437,6 +443,8 @@ if own_sites:
             raise ValueError(f"Cannot read the site '{part.strip()}'. Enter each site as "
                              "name,lat,lon and separate sites with ';'.")
         name, lat, lon = fields
+        if name in [s["site"] for s in sites]:
+            raise ValueError(f"Two sites are called '{name}'. Give each site its own name.")
         sites.append({"site": name, "xy": to_meters([float(lon)], [float(lat)])[0], "lot_xy": None,
                       "address": f"{float(lat):.5f}, {float(lon):.5f}", "turn_in_from": None,
                       "color": SITE_COLORS[i]})
@@ -452,7 +460,7 @@ fronts = []
 for s in sites:
     f = frontage(s["xy"], s["lot_xy"], s["turn_in_from"])
     if f.empty:
-        print(f"{s['site']}: no road with a traffic estimate within {SNAP_M} m, so it is skipped.")
+        print(f"{s['site']}: no traffic estimate for the road within {SNAP_M} m of its access point, so it is skipped.")
         continue
     s["lon"], s["lat"] = to_lonlat(s["xy"])[0]
     s["street"] = f.sort_values("distance_m").street_name.iloc[0] or "unnamed road"
@@ -532,7 +540,7 @@ if region == "london":  # the station list is for London
         xy = to_meters([st.lon], [st.lat])[0]
         f = frontage(xy, to_meters([st.pin_lon], [st.pin_lat])[0], None)
         if f.empty:
-            print(f"{st.label}: no road with a traffic estimate within {SNAP_M} m, so it is left out.")
+            print(f"{st.label}: no traffic estimate for the road within {SNAP_M} m of its access point, so it is left out.")
             continue
         legs.append(f.assign(brand=st.brand, station=st.label, station_x=xy[0], station_y=xy[1]))
     legs = pd.concat(legs, ignore_index=True)

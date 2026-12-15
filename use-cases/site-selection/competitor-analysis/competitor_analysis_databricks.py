@@ -285,10 +285,15 @@ station_xy = to_meters(BRAND_STATIONS.lon, BRAND_STATIONS.lat)  # meters from Ch
 area_of = dict(zip(BRAND_STATIONS.label, [AREAS[("N" if y >= 0 else "S") + ("E" if x >= 0 else "W")]
                                           for x, y in station_xy]))
 
+# Each stream of traffic counts once per brand within each area. A stream that passes stations of
+# one brand in two areas counts in both, so no area loses it to the other.
+area_network = pd.concat([one_count_per_stream(legs[legs.station.map(area_of) == a])
+                          for a in AREAS.values()], ignore_index=True)
+
 # Each area's reachable passes per hour, by brand band, on an average weekday and weekend day.
 area_hourly = {}
 for area in AREAS.values():
-    rows = network[network.station.map(area_of) == area]
+    rows = area_network[area_network.station.map(area_of) == area]
     for k, d in DAYS.items():
         area_hourly[area, k] = pd.DataFrame({
             b: np.sum([r.reachable * hour_shares(r.aadt_by_day_hour, r.aadt)
@@ -344,7 +349,7 @@ show(fig)
 
 # COMMAND ----------
 
-by_area = (network.assign(area=network.station.map(area_of))
+by_area = (area_network.assign(area=area_network.station.map(area_of))
            .groupby(["area", "brand"]).reachable.sum().unstack(fill_value=0)
            .reindex(index=list(AREAS.values()), columns=BRANDS, fill_value=0))
 area_share = by_area.div(by_area.sum(axis=1), axis=0)
