@@ -2,7 +2,8 @@
 # MAGIC %md
 # MAGIC # Setup for the reachable passes notebooks
 # MAGIC
-# MAGIC The two site-selection notebooks run this notebook first with `%run ./reachable_passes_setup`.
+# MAGIC The reachable passes notebook runs this notebook first with `%run ./reachable_passes_setup`,
+# MAGIC and the competitor analysis with `%run ../reachable-passes/reachable_passes_setup`.
 # MAGIC It loads TomTom Traffic Stats and Traffic Volumes, defines the reachable passes model, and
 # MAGIC works it out for the three example stations and for every fuel station within 5 km of Charing
 # MAGIC Cross. Read it to see every step; the notebooks explain them.
@@ -191,11 +192,18 @@ def tomtom_tiles(center_lat, center_lon, zoom, width_px, height_px, dark=False):
 def map_view(center_lat, center_lon, zoom, dark=False, size_px=(600, 600)):
     """A Plotly map view. With a TomTom API key, its background is TomTom Orbis tiles fetched
     by the notebook. Without one, it uses the free CARTO tiles of OpenStreetMap data."""
+    global TOMTOM_KEY
     view = dict(center=dict(lat=center_lat, lon=center_lon), zoom=zoom)
-    if not TOMTOM_KEY:
-        return {**view, "style": "carto-darkmatter" if dark else "carto-positron"}
-    return {**view, "style": "white-bg",
-            "layers": tomtom_tiles(center_lat, center_lon, zoom, *size_px, dark=dark)}
+    if TOMTOM_KEY:
+        try:
+            return {**view, "style": "white-bg",
+                    "layers": tomtom_tiles(center_lat, center_lon, zoom, *size_px, dark=dark)}
+        except OSError as error:  # HTTPError, URLError and timeouts are all OSErrors
+            # A revoked key, or one without the Map Display API, falls back to CARTO for every map.
+            print(f"Could not download TomTom map tiles ({error}), so the maps use CARTO tiles. "
+                  "Check that your key has the Map Display API.")
+            TOMTOM_KEY = ""
+    return {**view, "style": "carto-darkmatter" if dark else "carto-positron"}
 
 
 def credit(fig, dark=False):
@@ -417,9 +425,17 @@ def station_site(st, label, color):
 
 
 if own_sites:
+    parts = [p for p in own_sites.split(";") if p.strip()]
+    if len(parts) > len(SITE_COLORS):
+        print(f"The notebooks compare up to {len(SITE_COLORS)} sites, so only the first "
+              f"{len(SITE_COLORS)} are used: {', '.join(parts[len(SITE_COLORS):])} left out.")
     sites = []
-    for i, part in enumerate(own_sites.split(";")[:3]):
-        name, lat, lon = [x.strip() for x in part.split(",")]
+    for i, part in enumerate(parts[:len(SITE_COLORS)]):
+        fields = [x.strip() for x in part.split(",")]
+        if len(fields) != 3:
+            raise ValueError(f"Cannot read the site '{part.strip()}'. Enter each site as "
+                             "name,lat,lon and separate sites with ';'.")
+        name, lat, lon = fields
         sites.append({"site": name, "xy": to_meters([float(lon)], [float(lat)])[0], "lot_xy": None,
                       "address": f"{float(lat):.5f}, {float(lon):.5f}", "turn_in_from": None,
                       "color": SITE_COLORS[i]})
@@ -441,6 +457,9 @@ for s in sites:
     s["street"] = f.sort_values("distance_m").street_name.iloc[0] or "unnamed road"
     fronts.append(f.assign(site=s["site"]))
 sites = [s for s in sites if "street" in s]
+if not fronts:
+    raise ValueError(f"None of the sites is within {SNAP_M} m of a road with traffic. Move each "
+                     "pin onto the site's access point.")
 front = pd.concat(fronts, ignore_index=True)
 COLOR = {s["site"]: s["color"] for s in sites}
 NAMES = [s["site"] for s in sites]
@@ -463,7 +482,9 @@ summary["address"] = [s["address"] for s in sites]
 
 # Every fuel station within 5 km of Charing Cross, from a TomTom Search API search in December
 # 2026, from north to south: brand (checked against public fuel-price listings and named by
-# letter), the pin on the map and the access point.
+# letter), the pin on the map and the access point. The letters keep brand names out of the
+# charts; they do not hide the brands, because the stations are real places, three of them the
+# named example stations above.
 BRAND_STATIONS = pd.DataFrame([
     ("Brand A", 51.550272, -0.108772, 51.55017, -0.10899),
     ("Brand A", 51.546378, -0.127016, 51.54642, -0.12671),

@@ -10,13 +10,14 @@
 # MAGIC > performs. The access points come straight from the TomTom Search API and are not validated, on
 # MAGIC > purpose: this is an academic example.
 # MAGIC
-# MAGIC The notebook `reachable_passes_databricks` builds **reachable passes**: the drivers who pass a
+# MAGIC The [reachable passes](../reachable-passes/) use case builds **reachable passes**: the drivers who pass a
 # MAGIC fuel station's driveway and can turn in, a better feature for site selection than the traffic
 # MAGIC nearby. This notebook puts that feature to work on the question every retailer asks next: how do
 # MAGIC we compare with the competition?
 # MAGIC
 # MAGIC It looks at every fuel station within 5 km of Charing Cross: 9 brands, named Brand A to Brand I
-# MAGIC because this is a comparison between competitors. It shows when the drivers come, how they split
+# MAGIC to keep brand names out of a comparison between competitors. The letters don't hide the
+# MAGIC brands: the stations are real places, and Figure 1 names three of them. It shows when the drivers come, how they split
 # MAGIC between the brands on weekdays and on weekends, how that changes across four areas of central
 # MAGIC London, and, on an animated map, which stations light up hour by hour.
 # MAGIC
@@ -45,13 +46,14 @@
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC The setup notebook loads the data, defines the model and works it out for every station. Both
-# MAGIC notebooks of this use case share it, so the numbers always match. Open
-# MAGIC `reachable_passes_setup` to read the code of each step below.
+# MAGIC The setup notebook of the reachable passes use case loads the data, defines the model and works
+# MAGIC it out for every station. Both use cases share it, so the numbers always match. Import the
+# MAGIC `reachable-passes` folder next to this one, then open `reachable_passes_setup` to read the code
+# MAGIC of each step below.
 
 # COMMAND ----------
 
-# MAGIC %run ./reachable_passes_setup
+# MAGIC %run ../reachable-passes/reachable_passes_setup
 
 # COMMAND ----------
 
@@ -60,7 +62,7 @@
 # MAGIC
 # MAGIC Traffic Volumes estimates the traffic for each of the 168 hours of an average week, so
 # MAGIC reachable passes can be split by hour too. Figure 1 starts with the three example stations of
-# MAGIC the first notebook, on an average weekday. A site with a strong morning peak needs staff and
+# MAGIC the reachable passes notebook, on an average weekday. A site with a strong morning peak needs staff and
 # MAGIC stock at different times from one with an evening peak. The rest of this notebook does the
 # MAGIC same for every station and brand.
 
@@ -111,7 +113,7 @@ if region != "london":
 # MAGIC ## 2. Who gets the drivers, on weekdays and on weekends
 # MAGIC
 # MAGIC Now every fuel station within 5 km of Charing Cross: 31 stations of 9 brands, the same
-# MAGIC stations the first notebook ranks. How do the drivers who can turn in split between the
+# MAGIC stations the reachable passes notebook ranks. How do the drivers who can turn in split between the
 # MAGIC brands, and how does that split move through the day? A brand's share of reachable passes can
 # MAGIC be larger than its share of stations, when its stations sit on busier roads, or on roads that
 # MAGIC are busy at different hours.
@@ -149,12 +151,14 @@ STREAM_KM = 2.0  # same road, same direction, stations closer than this: the sam
 def one_count_per_stream(legs):
     """Each brand's road directions with every stream of traffic counted once. Two directions
     are one stream when they have the same brand and road name, head the same way (within 30°)
-    and pass stations less than STREAM_KM apart. The larger count stays."""
+    and pass stations less than STREAM_KM apart. The larger count stays. An unnamed road can't be
+    told apart from another unnamed road, so its directions are never merged."""
     # ponytail: road counts can't link trips, so a driver who passes two stations on different
     # roads still counts twice; trip (origin-destination) data would remove that too.
     kept = []
-    for _, group in legs.sort_values("reachable", ascending=False).groupby(
-            ["brand", "street_name"], sort=False, dropna=False):
+    road = legs.street_name.fillna("unnamed " + legs.segment_id.astype(str))
+    for _, group in legs.assign(road=road).sort_values("reachable", ascending=False).groupby(
+            ["brand", "road"], sort=False):
         stream = []
         for _, r in group.iterrows():
             if not any(abs((r.heading - k.heading + 180) % 360 - 180) < 30
@@ -505,7 +509,7 @@ show(fig)
 # MAGIC - **Count each driver once.** Road counts can't follow a driver from one station to the next.
 # MAGIC   With trip data, such as TomTom O/D Analysis, a brand's reachable passes can count every
 # MAGIC   driver once across all its stations.
-# MAGIC - **Check every access point.** Run the routing check of the first notebook for every station
+# MAGIC - **Check every access point.** Run the routing check of the reachable passes notebook for every station
 # MAGIC   here, so the brand split rests on checked access points, not the textbook rule.
 # MAGIC - **Widen the area.** A larger study area holds enough stations to rank the brands
 # MAGIC   neighborhood by neighborhood.

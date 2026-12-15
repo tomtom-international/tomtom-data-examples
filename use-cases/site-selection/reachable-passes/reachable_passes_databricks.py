@@ -23,8 +23,8 @@
 # MAGIC 250 m, a common first try. The two rankings tell different stories. Every step is
 # MAGIC a few lines of code that you can read and change.
 # MAGIC
-# MAGIC A second notebook, `competitor_analysis_databricks`, uses the same feature to compare the fuel
-# MAGIC brands of central London, hour by hour, on weekdays and weekends, and area by area.
+# MAGIC The [competitor analysis](../competitor-analysis/) use case uses the same feature to compare the
+# MAGIC fuel brands of central London, hour by hour, on weekdays and weekends, and area by area.
 # MAGIC
 # MAGIC | Question | Source |
 # MAGIC |---|---|
@@ -59,8 +59,8 @@
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC The setup notebook loads the data, defines the model and works it out for every station. Both
-# MAGIC notebooks of this use case share it, so the numbers always match. Open
+# MAGIC The setup notebook loads the data, defines the model and works it out for every station. The
+# MAGIC competitor analysis use case shares it, so the numbers always match. Open
 # MAGIC `reachable_passes_setup` to read the code of each step below.
 
 # COMMAND ----------
@@ -564,10 +564,11 @@ display(pd.DataFrame({
 # MAGIC %md
 # MAGIC ## Where to take it next
 # MAGIC
-# MAGIC - **Compare the competitors.** The notebook `competitor_analysis_databricks` uses reachable
-# MAGIC   passes to compare the fuel brands of central London by hour, by day type and by area.
-# MAGIC - **Rank your own candidates.** Enter them in the `sites` widget as
-# MAGIC   `name,lat,lon; name,lat,lon` and run the notebook again.
+# MAGIC - **Compare the competitors.** The [competitor analysis](../competitor-analysis/) use case uses
+# MAGIC   reachable passes to compare the fuel brands of central London by hour, by day type and by area.
+# MAGIC - **Compare your own candidates.** Enter up to three in the `sites` widget as
+# MAGIC   `name,lat,lon; name,lat,lon` and run the notebook again. Sections 4 and 5 then show your
+# MAGIC   sites in place of the three stations; sections 6 and 7 still rank the London stations.
 # MAGIC - **Tune the model.** The side weights and turn-in rates are constants in section 2 of the
 # MAGIC   setup notebook. With your own station sales, you can fit them instead of choosing them.
 # MAGIC - **Check every access point.** Run the routing check of section 3 for every station of

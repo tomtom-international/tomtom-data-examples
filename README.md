@@ -24,7 +24,8 @@ them on the roads of the Orbis Maps sample.
 
 **Site selection**
 
-- **[Reachable passes](use-cases/site-selection/reachable-passes/)**: two notebooks. The first shows why the feature you choose matters: how much of the traffic passing London fuel stations can turn in, why the access point decides the answer, and how far a simple count of the traffic within 250 m is from it. The second compares the fuel brands of central London by hour, on weekdays and weekends, and by area. An illustrative example on sample data.
+- **[Reachable passes](use-cases/site-selection/reachable-passes/)**: why the feature you choose matters: how much of the traffic passing London fuel stations can turn in, why the access point decides the answer, and how far a simple count of the traffic within 250 m is from it. An illustrative example on sample data.
+- **[Competitor analysis](use-cases/site-selection/competitor-analysis/)**: the fuel brands of central London compared by reachable passes, by hour, on weekdays and weekends, and by area. Builds on reachable passes. An illustrative example on sample data.
 
 **Evaluating the data**
 
