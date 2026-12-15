@@ -485,7 +485,8 @@ rng = np.random.default_rng(7)
 across = rng.uniform(0.1, 0.5, DRAWS)              # across-traffic weight
 base = rng.uniform(0.03, 0.07, DRAWS)              # turn-in rate on a freeway
 slope = rng.uniform(0.0, 0.10, DRAWS)              # extra turn-in rate on a local road
-noise = rng.lognormal(0, 0.2, (len(legs), DRAWS))  # error of each road direction's traffic
+leg_ids, unique_ids = pd.factorize(legs.segment_id, sort=False)
+noise = rng.lognormal(0, 0.2, (len(unique_ids), DRAWS))[leg_ids]  # shared error per road direction
 
 w = legs.side_weight.to_numpy()[:, None]
 weight = np.where(w == 0, 0.0, np.where(w < 1, across, 1.0))
