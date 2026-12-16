@@ -39,10 +39,11 @@ within 250 m. Five figures:
    and what the textbook rule would have said.
 2. Out of every 100 vehicles that pass each station, how many turn in, and why the rest don't.
 3. A close-up of the roads passing each station, which shows why the road layout matters.
-4. A Monte Carlo test of the model weights: how often each station comes out first.
-5. Every fuel station within 5 km of Charing Cross, ranked two ways: by reachable passes, and
+4. Every fuel station within 5 km of Charing Cross, ranked two ways: by reachable passes, and
    by adding up the traffic on every road within 250 m. The chart shows which stations the
    simple count gets most wrong.
+5. A Monte Carlo test of the model weights: how often each station makes the top 10, over 10,000
+   model variations.
 
 Station names, addresses and access points come from the TomTom Search API. For three stations,
 a check with the TomTom Routing API shows which drivers can turn straight in. On two of them, it
