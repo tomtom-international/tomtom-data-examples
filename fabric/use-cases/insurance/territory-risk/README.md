@@ -9,8 +9,10 @@ ZIP codes in Los Angeles and Austin that the Area Analytics and Orbis Maps sampl
 | 2 | [`territory_risk_modeling.ipynb`](territory_risk_modeling.ipynb) | Fits those measurements against collisions reported in Los Angeles, from the open California Crash Reporting System, and shows what each dataset adds. Saves `territory_risk_scores.parquet`. |
 
 Both run in a Microsoft Fabric notebook and read two lakehouses. Attach the lakehouse with the
-Area Analytics tables as the default lakehouse, and set `ORBIS_LAKEHOUSE` in the setup cell to
-the name of the lakehouse with the Orbis Maps files. The notebook mounts the second one itself.
+Area Analytics tables as the default lakehouse. The notebook finds the lakehouse with the Orbis
+Maps files and mounts it: the first lakehouse with a `Files/ogp` folder, in the workspace of the
+default lakehouse or of the notebook. To use another lakehouse, set `ORBIS_LAKEHOUSE` in the
+setup cell.
 
 Run the assessment notebook first, and give both notebooks the same default lakehouse. The
 assessment notebook saves the feature table in a `territory_risk` folder under `Files` there.

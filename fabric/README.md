@@ -32,36 +32,42 @@ notebook saves in the lakehouse. See the [folder README](use-cases/insurance/ter
 
 ## Running the notebooks
 
-The notebooks run in Microsoft Fabric and read the samples straight from your lakehouses with
-DuckDB, so there is nothing to sign in to. For each notebook:
+The notebooks run in Microsoft Fabric. They read the samples from your lakehouses with DuckDB,
+so there is nothing to sign in to. For each notebook:
 
 1. **Download** the `.ipynb` file from this repository.
 2. **Import** it into your Fabric workspace: in the workspace, choose **Import**, then
    **Notebook**, then **From this computer**.
 3. **Attach the default lakehouse**: open the notebook, and in the Explorer pane on the left
    choose **Add data items** and pick the lakehouse in the table below.
-4. **Set the second lakehouse**, where the table lists one: put its name in the setup cell.
-   The notebook mounts it itself. Leave the workspace setting empty if both lakehouses are in
-   the same workspace.
-5. **Run all cells.** The first cell installs the Python packages the notebook needs.
+4. **Run all cells.** The first cell installs the Python packages the notebook needs, at fixed
+   versions.
 
-| Notebook | Default lakehouse | Second lakehouse, in the setup cell |
-|---|---|---|
-| `orbis_maps_getting_started.ipynb` | Orbis Maps | none |
-| `area_analytics_getting_started.ipynb` | Area Analytics | Orbis Maps, in `ORBIS_LAKEHOUSE` |
-| `territory_risk_assessment.ipynb` | Area Analytics | Orbis Maps, in `ORBIS_LAKEHOUSE` |
-| `territory_risk_modeling.ipynb` | Area Analytics | Orbis Maps, in `ORBIS_LAKEHOUSE` |
+Where the table lists a second lakehouse, the notebook finds and mounts it. It uses the first
+lakehouse with the folder in the table, in the workspace of the default lakehouse or of the
+notebook. To use another lakehouse, put its name in the setup cell. If that lakehouse is in
+another workspace, also put the workspace ID in the setup cell.
+
+| Notebook | Default lakehouse | Second lakehouse | Setting to name it |
+|---|---|---|---|
+| `orbis_maps_getting_started.ipynb` | Orbis Maps | Area Analytics, with a `Tables/aa` folder, for section 8 | `AA_LAKEHOUSE` |
+| `area_analytics_getting_started.ipynb` | Area Analytics | Orbis Maps, with a `Files/ogp` folder | `ORBIS_LAKEHOUSE` |
+| `territory_risk_assessment.ipynb` | Area Analytics | Orbis Maps, with a `Files/ogp` folder | `ORBIS_LAKEHOUSE` |
+| `territory_risk_modeling.ipynb` | Area Analytics | Orbis Maps, with a `Files/ogp` folder | `ORBIS_LAKEHOUSE` |
 
 A notebook file uploaded to the `Files` folder of a lakehouse cannot be run from there. It has
 to be imported into the workspace as in step 2.
 
-**What the notebooks read.** The Orbis Maps notebook reads the Parquet files under `Files`.
-The Area Analytics notebook reads the monthly Delta tables in the `aa` schema under `Tables`.
-Those tables name each ZIP area by an ID, which is the ID of the same ZIP in the Orbis Maps
-postal areas, so the notebook reads the ZIP codes from the Orbis Maps lakehouse as well.
+**What the notebooks read.** The Orbis Maps notebook reads the Parquet files of the newest
+release folder under `Files/ogp`, such as `26380.001.sample`. To read another release, set
+`ORBIS_RELEASE` in the setup cell. The Area Analytics notebook reads every monthly Delta table
+in the `aa` schema under `Tables`, so a new month is read on the next run. Those tables name
+each ZIP area by an ID. That ID is the ID of the same ZIP in the Orbis Maps postal areas, so
+the notebook also reads the ZIP codes from the Orbis Maps lakehouse.
 
-**What the notebooks save.** The two territory risk notebooks save their results in a
-`territory_risk` folder under `Files` in the default lakehouse.
+**What the notebooks save.** The notebooks save their tables in folders under `Files` in the
+default lakehouse, which keeps them after the session ends. The Area Analytics notebook saves
+to `area_analytics`, and the two territory risk notebooks save to `territory_risk`.
 
 The modeling notebook is saved with its outputs, so its charts and tables can be read on GitHub
 without running anything.
