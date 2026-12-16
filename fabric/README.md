@@ -69,5 +69,5 @@ the notebook also reads the ZIP codes from the Orbis Maps lakehouse.
 default lakehouse, which keeps them after the session ends. The Area Analytics notebook saves
 to `area_analytics`, and the two territory risk notebooks save to `territory_risk`.
 
-The modeling notebook is saved with its outputs, so its charts and tables can be read on GitHub
-without running anything.
+The notebooks are saved with their outputs from a run on the full Area Analytics and Orbis Maps
+samples, so their charts and tables can be read on GitHub without running anything.
