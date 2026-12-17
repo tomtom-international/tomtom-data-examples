@@ -30,6 +30,11 @@ them on the roads of the Orbis Maps sample.
 - **[Territory risk modeling](databricks/use-cases/insurance/territory-risk-modeling/)**: how far road data gets a pricing model for postcodes with no claims history, and which road features help.
 - **[Territory risk features in SQL](databricks/use-cases/insurance/territory-risk-sql/)**: the three road risk measures of the territory risk assessment in Databricks SQL alone, per H3 cell and hour of the week.
 
+**Site selection**
+
+- **[Reachable passes](databricks/use-cases/site-selection/reachable-passes/)**: why the feature you choose matters: how much of the traffic passing London fuel stations can turn in, why the access point decides the answer, and how far a simple count of the traffic within 250 m is from it. An illustrative example on sample data.
+- **[Competitor analysis](databricks/use-cases/site-selection/competitor-analysis/)**: the fuel brands of central London compared by reachable passes, by hour, on weekdays and weekends, and by area. Builds on reachable passes. An illustrative example on sample data.
+
 **Evaluating the data**
 
 - **[Test the traffic samples before you buy](databricks/use-cases/test-before-you-buy/)**: SQL checks on the free samples that show what they hold, how much of the roads and the driving they cover, and how many hours have full speed readings.
