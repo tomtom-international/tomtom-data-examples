@@ -13,7 +13,7 @@
 -- MAGIC
 -- MAGIC You need a SQL warehouse or serverless compute, and no Python. The terms are defined in
 -- MAGIC the
--- MAGIC [insurance README](https://github.com/tomtom-international/tomtom-data-examples/blob/main/use-cases/insurance/README.md#terms).
+-- MAGIC [insurance README](https://github.com/tomtom-international/tomtom-data-examples/blob/main/databricks/use-cases/insurance/README.md#terms).
 
 -- COMMAND ----------
 

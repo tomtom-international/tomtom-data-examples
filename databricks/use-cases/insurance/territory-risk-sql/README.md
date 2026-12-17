@@ -1,7 +1,7 @@
 # Territory risk features in SQL
 
 Road risk features for auto insurance in Databricks SQL alone: the three measures of
-[`territory-risk-assessment`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/use-cases/insurance/territory-risk-assessment), per H3 cell and hour of the week.
+[`territory-risk-assessment`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/databricks/use-cases/insurance/territory-risk-assessment), per H3 cell and hour of the week.
 
 ## The question
 
@@ -45,14 +45,14 @@ roll-up to resolution 7 hexagons.
 
 The measures describe roads and traffic, not drivers, and the samples hold no claims. Whether
 the features predict losses is a question for the
-[`territory-risk-modeling`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/use-cases/insurance/territory-risk-modeling) notebook and your own data. Use them
+[`territory-risk-modeling`](https://github.com/tomtom-international/tomtom-data-examples/tree/main/databricks/use-cases/insurance/territory-risk-modeling) notebook and your own data. Use them
 alongside your existing rating factors.
 
 Traffic Volumes is a modeled typical week, while speeds are measured in the week itself. This
 notebook leaves out hours without percentiles, and the Python notebook leaves out hours
 measured from a single vehicle, so expect small differences between the two. The terms are
 defined in the
-[insurance README](https://github.com/tomtom-international/tomtom-data-examples/blob/main/use-cases/insurance/README.md#terms).
+[insurance README](https://github.com/tomtom-international/tomtom-data-examples/blob/main/databricks/use-cases/insurance/README.md#terms).
 
 ## What you need
 

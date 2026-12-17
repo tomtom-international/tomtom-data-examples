@@ -52,7 +52,7 @@ Collisions are not claims, although they are the event behind most motor claims.
 data is treated as a fixed picture of the roads. Postcode outlines are drawn from the
 postcodes on the roads, so they are close to the official ones but not the same. The terms are
 defined in the
-[insurance README](https://github.com/tomtom-international/tomtom-data-examples/blob/main/use-cases/insurance/README.md#terms).
+[insurance README](https://github.com/tomtom-international/tomtom-data-examples/blob/main/databricks/use-cases/insurance/README.md#terms).
 
 ## What you need
 
