@@ -56,6 +56,3 @@ instead, put its name in `OUTPUT_LAKEHOUSE` in the setup cell.
 
 The first run of `territory_risk_modeling.ipynb` downloads about 140,000 collisions from
 data.ca.gov, which takes ten to fifteen minutes. Later runs use the saved copy.
-
-The notebooks are saved with their outputs from a run on the full Area Analytics and Orbis Maps
-samples, so their charts and tables can be read on GitHub without running anything.
