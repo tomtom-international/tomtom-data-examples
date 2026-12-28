@@ -8,8 +8,8 @@
 -- MAGIC The notebook reads the TomTom Traffic Stats and Traffic Volumes samples, tests every road
 -- MAGIC and hour for driving over the speed limit, a wide speed spread and a jam, and turns each
 -- MAGIC condition into vehicle-miles. The result is one table, with one row per H3 cell and hour
--- MAGIC of the week. Short queries on top give a headline, the hotspots and a roll-up to larger
--- MAGIC hexagons.
+-- MAGIC of the week. Short queries on top give a headline, the hotspots, a check of how much of
+-- MAGIC the hotspot list comes from traffic and a roll-up to larger hexagons.
 -- MAGIC
 -- MAGIC You need a SQL warehouse or serverless compute, and no Python. The terms are defined in
 -- MAGIC the
@@ -149,6 +149,11 @@ FROM IDENTIFIER(feature_table)
 -- MAGIC **Cell alone.** The second query ranks each cell on its own value, and the freeways take
 -- MAGIC over: I-405, I-110, I-10, CA-110 and CA-2.
 -- MAGIC
+-- MAGIC **Why the lists differ.** A freeway is a thin line through the grid. The neighbors of a
+-- MAGIC freeway cell can be quiet local streets, so with its neighbors the cell moves down the
+-- MAGIC list. Where busy roads lie side by side, as around the airport and the Four Level
+-- MAGIC interchange, groups of cells score high together.
+-- MAGIC
 -- MAGIC Risky miles add up the three conditions, so one mile can count up to three times. Read the
 -- MAGIC sum as an index for ranking, not as a distance. Each row carries the cell boundary as WKT,
 -- MAGIC ready for a map.
@@ -214,7 +219,36 @@ ORDER BY t.rk
 -- COMMAND ----------
 
 -- MAGIC %md
--- MAGIC ## 5. Roll up to a territory
+-- MAGIC ## 5. Check how much of the list is traffic
+-- MAGIC
+-- MAGIC A list of the cells with the most risky miles is partly a list of the busiest cells. This
+-- MAGIC query shows how much. It takes the cells of the cell-alone list (`top_cells`, 20 by
+-- MAGIC default) and gives their share of all risky miles next to their share of all driving.
+-- MAGIC
+-- MAGIC With the defaults, the 20 cells are 0.1% of all cells. They hold 1.9% of the risky miles
+-- MAGIC and 1.4% of the vehicle-miles. So most of their lead comes from traffic. To compare the
+-- MAGIC listed cells on how the traffic drives, read the `risky_index_pct` column in step 4.
+
+-- COMMAND ----------
+
+WITH cell AS (
+  SELECT h3_r9, sum(vehicle_km) AS vehicle_km,
+         sum(coalesce(over_limit_km, 0) + coalesce(wide_spread_km, 0) + coalesce(jammed_km, 0)) AS risky_km
+  FROM IDENTIFIER(feature_table) GROUP BY h3_r9
+),
+ranked AS (
+  SELECT *, rank() OVER (ORDER BY risky_km DESC) AS rk FROM cell
+)
+SELECT count_if(rk <= top_cells) AS cells_in_list,
+       round(100 * count_if(rk <= top_cells) / count(*), 1) AS share_of_cells_pct,
+       round(100 * sum(CASE WHEN rk <= top_cells THEN risky_km END) / sum(risky_km), 1) AS share_of_risky_miles_pct,
+       round(100 * sum(CASE WHEN rk <= top_cells THEN vehicle_km END) / sum(vehicle_km), 1) AS share_of_vehicle_miles_pct
+FROM ranked
+
+-- COMMAND ----------
+
+-- MAGIC %md
+-- MAGIC ## 6. Roll up to a territory
 -- MAGIC
 -- MAGIC The table carries the parent hexagons at resolutions 6 and 7, so a roll-up is a
 -- MAGIC `GROUP BY` with the same sums as the headline. Resolution 7 hexagons are about 2 square
@@ -239,7 +273,7 @@ ORDER BY vehicle_miles_per_day DESC
 -- COMMAND ----------
 
 -- MAGIC %md
--- MAGIC ## 6. Run it on another area
+-- MAGIC ## 7. Run it on another area
 -- MAGIC
 -- MAGIC The area is just variables, so a second area is a second run: change the box in step 1,
 -- MAGIC give `feature_table` a new name and run all. With the same week and the same definitions,
