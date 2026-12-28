@@ -26,11 +26,15 @@ Each directional road segment and hour gets the same three tests as in the Pytho
 - **Jam:** the harmonic mean speed is below 60% of the limit.
 
 Each condition becomes vehicle-miles. Short queries on top give a headline for the area, the
-hotspots ranked two ways (each cell alone, and each cell with its six neighbors), and a
-roll-up to resolution 7 hexagons.
+hotspots ranked two ways (each cell alone and each cell with its six neighbors), a check of
+how much of that list comes from traffic and a roll-up to resolution 7 hexagons.
 
 ## Why it is built this way
 
+- **H3 cells, not ZIP codes.** ZIP codes and rating territories differ in size and shape. They
+  also change. H3 is a fixed global grid of hexagons. Both samples carry an H3 cell id at
+  resolution 9, so the features need no boundary file. Every cell has one parent at
+  resolutions 7 and 6, so you compute once and roll up later.
 - **An explicit box.** The sample regions reach far past their names, so the area is a
   bounding box rather than the region.
 - **Local time.** Speeds are stored by UTC date and hour. The build reads one extra UTC day
@@ -40,6 +44,17 @@ roll-up to resolution 7 hexagons.
   them counts as unmeasured.
 - **Three measures, kept apart.** The conditions overlap, so they stay separate; their sum is
   used only to rank cells.
+
+## Which ranking to use
+
+The notebook ranks the hotspots two ways and the two lists differ. Pick by the job:
+
+| Job | Use | Why |
+|---|---|---|
+| Find the stretches of road with the most risky driving | Cell alone | Keeps single freeway cells visible |
+| Build territory features for pricing | The roll-up to resolution 7 | Smoother. A resolution 7 hexagon is about 2 square miles. The rows are sorted by vehicle-miles, not by risk |
+| Look at an area a few blocks wide | Cell with its six neighbors | One odd cell cannot top the list on its own |
+| Compare hotspots with very different traffic | The `risky_index_pct` column in both hotspot lists | Risky miles over vehicle-miles: it separates risky from busy |
 
 ## Before you use it
 
