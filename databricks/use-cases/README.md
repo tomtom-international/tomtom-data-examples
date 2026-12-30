@@ -1,7 +1,7 @@
 # Use cases
 
-Each use case answers one practical question end to end, with one notebook per platform.
-Use cases are grouped by industry. One sits beside them:
+Each use case answers one practical question end to end, in one Databricks notebook. Use cases
+are grouped by industry. One sits beside them:
 [`test-before-you-buy/`](test-before-you-buy/) checks whether the free samples cover the roads
 and the driving in your area before you build anything on them.
 

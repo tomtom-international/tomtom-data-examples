@@ -45,7 +45,7 @@ two notebooks that build the risk features, and the one that tests them against 
 The checks show whether the data is usable. Whether it improves a model is a separate test
 that needs claims, and the samples hold none. To run that test, join the cells to your own
 claims and validate on held-out months and held-out map blocks, as the
-[territory risk modeling](https://github.com/tomtom-international/tomtom-data-examples/tree/main/use-cases/insurance/territory-risk-modeling)
+[territory risk modeling](https://github.com/tomtom-international/tomtom-data-examples/tree/main/databricks/use-cases/insurance/territory-risk-modeling)
 notebook does.
 
 The samples cover two months of hourly speeds in four metropolitan areas. For your own

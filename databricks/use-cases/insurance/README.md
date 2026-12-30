@@ -56,7 +56,7 @@ They peak at different times. In a city, jams and wide spreads rise with the mor
 evening rush, while the share over the limit is highest at night, when the roads are empty. An
 area with little congestion can still drive a large share of its miles over the limit. That is
 why the notebooks report the three conditions separately and leave any weighting to the
-[territory risk modeling](https://github.com/tomtom-international/tomtom-data-examples/tree/main/use-cases/insurance/territory-risk-modeling) notebook, which measures it against collisions.
+[territory risk modeling](https://github.com/tomtom-international/tomtom-data-examples/tree/main/databricks/use-cases/insurance/territory-risk-modeling) notebook, which measures it against collisions.
 
 The thresholds, 0.4 for the spread and 60% of the limit for a jam, are choices. Keep them
 fixed when you compare areas or periods.
