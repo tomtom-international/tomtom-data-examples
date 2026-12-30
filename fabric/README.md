@@ -7,7 +7,7 @@ and Austin, so the two join with each other.
 
 | Notebook | Dataset | What it covers |
 |---|---|---|
-| [`area_analytics_getting_started.ipynb`](getting-started/area-analytics/area_analytics_getting_started.ipynb) | Area Analytics | Speed, free-flow speed, congestion and travel time per ZIP code area, hour by hour and by road class, December 2025 to November 2026. |
+| [`area_analytics_getting_started.ipynb`](getting-started/area-analytics/area_analytics_getting_started.ipynb) | Area Analytics | Speed, free-flow speed, congestion and travel time per ZIP code area, hour by hour and by road class. |
 | [`orbis_maps_getting_started.ipynb`](getting-started/orbis-maps/orbis_maps_getting_started.ipynb) | Orbis Maps | The road network in the Overture schema: segments with speed limits and driven speeds, traffic signs and traffic signals. |
 
 ## Documentation

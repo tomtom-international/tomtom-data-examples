@@ -1,12 +1,12 @@
 # Territory risk
 
-Two notebooks that describe each ZIP code by its roads and by how they are driven, for the 164
+Two notebooks that describe each ZIP code by its roads and by how they are driven, for the
 ZIP codes in Los Angeles and Austin that the Area Analytics and Orbis Maps samples share.
 
 | Order | Notebook | What it does |
 |---|---|---|
 | 1 | [`territory_risk_assessment.ipynb`](territory_risk_assessment.ipynb) | Measures two conditions per ZIP code and keeps them apart: jams, and speed against the posted limit. Saves the measurements as `territory_risk_features`. No claims data needed. |
-| 2 | [`territory_risk_modeling.ipynb`](territory_risk_modeling.ipynb) | Fits those measurements against collisions reported in Los Angeles, from the open California Crash Reporting System, and shows what each dataset adds. Saves `territory_risk_scores`. |
+| 2 | [`territory_risk_modeling.ipynb`](territory_risk_modeling.ipynb) | Fits those measurements against collisions reported in Los Angeles, from the open California Crash Reporting System, and shows how to test what each dataset adds. The sample is too small to measure it. Saves `territory_risk_scores`. |
 
 Both run in a Microsoft Fabric notebook and read the Area Analytics and Orbis Maps samples from
 your Fabric data share. Set `AA_ITEM` and `OGP_ITEM` in the setup cell to the names of the two
